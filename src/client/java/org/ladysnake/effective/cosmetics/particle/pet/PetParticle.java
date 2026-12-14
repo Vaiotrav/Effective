@@ -1,83 +1,49 @@
 package org.ladysnake.effective.cosmetics.particle.pet;
 
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.ai.TargetPredicate;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.particle.SimpleParticleType;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
-
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.player.Player;
+import org.ladysnake.effective.cosmetics.EffectiveCosmetics;
 import java.util.Random;
 
-public class PetParticle extends SpriteBillboardParticle {
+public class PetParticle extends SingleQuadParticle {
 	private static final Random RANDOM = new Random();
-	protected final PlayerEntity owner;
-	private final SpriteProvider spriteProvider;
-	protected float alpha = 0f;
+	protected final Player owner;
+	private final SpriteSet spriteProvider;
 
-	public PetParticle(ClientWorld world, double x, double y, double z, SpriteProvider spriteProvider) {
-		super(world, x, y, z);
+	public PetParticle(ClientLevel world, double x, double y, double z, SpriteSet spriteProvider) {
+		super(world, x, y, z, spriteProvider.first());
 		this.spriteProvider = spriteProvider;
-		this.setSpriteForAge(spriteProvider);
+		this.setSpriteFromAge(spriteProvider);
 
 		this.alpha = 0;
-		this.maxAge = 40;
-		this.owner = world.getClosestPlayer(TargetPredicate.createNonAttackable().setBaseMaxDistance(1D), this.x, this.y, this.z);
+		this.lifetime = 40;
+		this.owner = EffectiveCosmetics.getNearestPlayer(world, this.x, this.y, this.z);
 
-		this.scale = 0.2f;
+		this.quadSize = 0.2f;
 
 		if (this.owner == null) {
-			this.markDead();
+			this.remove();
 		}
+	}
+
+	// 26.4 port: upstream drew this camera-facing quad by hand (white, full bright, with alpha); its vertex order is
+	// mirrored and back-face culled under the 1.20.5+ camera, so the port uses the vanilla quad, which looks as intended
+	@Override
+	protected int getLightCoords(float tickDelta) {
+		return LightCoordsUtil.FULL_BRIGHT;
+	}
+
+	protected int getWorldLightCoords(float tickDelta) {
+		return super.getLightCoords(tickDelta);
 	}
 
 	@Override
-	public void buildGeometry(VertexConsumer vertexConsumer, Camera camera, float tickDelta) {
-		Vec3d vec3d = camera.getPos();
-		float f = (float) (MathHelper.lerp(tickDelta, this.prevPosX, this.x) - vec3d.getX());
-		float g = (float) (MathHelper.lerp(tickDelta, this.prevPosY, this.y) - vec3d.getY());
-		float h = (float) (MathHelper.lerp(tickDelta, this.prevPosZ, this.z) - vec3d.getZ());
-		Quaternionf quaternion2;
-		if (this.angle == 0.0F) {
-			quaternion2 = camera.getRotation();
-		} else {
-			quaternion2 = new Quaternionf(camera.getRotation());
-			float i = MathHelper.lerp(tickDelta, this.prevAngle, this.angle);
-			quaternion2.rotateZ(i);
-		}
-
-		Vector3f Vec3f = new Vector3f(-1.0F, -1.0F, 0.0F);
-		Vec3f.rotate(quaternion2);
-		Vector3f[] Vec3fs = new Vector3f[]{new Vector3f(-1.0F, -1.0F, 0.0F), new Vector3f(-1.0F, 1.0F, 0.0F), new Vector3f(1.0F, 1.0F, 0.0F), new Vector3f(1.0F, -1.0F, 0.0F)};
-		float j = this.getSize(tickDelta);
-
-		for (int k = 0; k < 4; ++k) {
-			Vector3f Vec3f2 = Vec3fs[k];
-			Vec3f2.rotate(quaternion2);
-			Vec3f2.mul(j);
-			Vec3f2.add(f, g, h);
-		}
-
-		float minU = this.getMinU();
-		float maxU = this.getMaxU();
-		float minV = this.getMinV();
-		float maxV = this.getMaxV();
-		int l = LightmapTextureManager.MAX_LIGHT_COORDINATE;
-
-		vertexConsumer.vertex(Vec3fs[0].x(), Vec3fs[0].y(), Vec3fs[0].z()).texture(maxU, maxV).color(1f, 1f, 1f, alpha).light(l);
-		vertexConsumer.vertex(Vec3fs[1].x(), Vec3fs[1].y(), Vec3fs[1].z()).texture(maxU, minV).color(1f, 1f, 1f, alpha).light(l);
-		vertexConsumer.vertex(Vec3fs[2].x(), Vec3fs[2].y(), Vec3fs[2].z()).texture(minU, minV).color(1f, 1f, 1f, alpha).light(l);
-		vertexConsumer.vertex(Vec3fs[3].x(), Vec3fs[3].y(), Vec3fs[3].z()).texture(minU, maxV).color(1f, 1f, 1f, alpha).light(l);
-	}
-
-	public ParticleTextureSheet getType() {
-		return ParticleTextureSheet.PARTICLE_SHEET_TRANSLUCENT;
+	protected Layer getLayer() {
+		return Layer.TRANSLUCENT;
 	}
 
 	@Override
@@ -89,30 +55,30 @@ public class PetParticle extends SpriteBillboardParticle {
 		}
 
 		if (owner != null) {
-			this.prevPosX = this.x;
-			this.prevPosY = this.y;
-			this.prevPosZ = this.z;
+			this.xo = this.x;
+			this.yo = this.y;
+			this.zo = this.z;
 
 			// die if old enough
-			if (this.age++ >= this.maxAge) {
-				this.markDead();
+			if (this.age++ >= this.lifetime) {
+				this.remove();
 			}
 
-			this.setPos(owner.getX() + Math.cos(owner.bodyYaw / 50) * 0.5, owner.getY() + owner.getHeight() + 0.5f + Math.sin(owner.age / 12f) / 12f, owner.getZ() - Math.cos(owner.bodyYaw / 50) * 0.5);
+			this.setPos(owner.getX() + Math.cos(owner.yBodyRot / 50) * 0.5, owner.getY() + owner.getBbHeight() + 0.5f + Math.sin(owner.tickCount / 12f) / 12f, owner.getZ() - Math.cos(owner.yBodyRot / 50) * 0.5);
 		} else {
-			this.markDead();
+			this.remove();
 		}
 	}
 
 
-	public static class DefaultFactory implements ParticleFactory<SimpleParticleType> {
-		private final SpriteProvider spriteProvider;
+	public static class DefaultFactory implements ParticleProvider<SimpleParticleType> {
+		private final SpriteSet spriteProvider;
 
-		public DefaultFactory(SpriteProvider spriteProvider) {
+		public DefaultFactory(SpriteSet spriteProvider) {
 			this.spriteProvider = spriteProvider;
 		}
 
-		public Particle createParticle(SimpleParticleType SimpleParticleType, ClientWorld clientWorld, double d, double e, double f, double g, double h, double i) {
+		public Particle createParticle(SimpleParticleType SimpleParticleType, ClientLevel clientWorld, double d, double e, double f, double g, double h, double i, RandomSource random) {
 			return new PetParticle(clientWorld, d, e, f, this.spriteProvider);
 		}
 	}

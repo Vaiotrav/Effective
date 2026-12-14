@@ -1,0 +1,8 @@
+classTweaker	v1	official
+
+accessible	field	net/minecraft/world/level/block/entity/ChestBlockEntity	chestLidController	Lnet/minecraft/world/level/block/entity/ChestLidController;
+accessible	field	net/minecraft/world/level/block/entity/ChestBlockEntity	openersCounter	Lnet/minecraft/world/level/block/entity/ContainerOpenersCounter;
+accessible	field	net/minecraft/world/level/block/entity/EnderChestBlockEntity	chestLidController	Lnet/minecraft/world/level/block/entity/ChestLidController;
+accessible	field	net/minecraft/world/level/block/entity/EnderChestBlockEntity	openersCounter	Lnet/minecraft/world/level/block/entity/ContainerOpenersCounter;
+accessible	field	net/minecraft/client/sounds/SoundManager	soundEngine	Lnet/minecraft/client/sounds/SoundEngine;
+accessible	field	net/minecraft/client/sounds/SoundEngine	tickingSounds	Ljava/util/List;

@@ -1,61 +1,46 @@
 package org.ladysnake.effective.cosmetics.particle.aura;
 
+import net.minecraft.client.Camera;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.particle.SimpleParticleType;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.phys.AABB;
 import org.joml.Quaternionf;
-import org.joml.Vector3f;
-
 import java.util.Random;
 
-public class SculkTendrilParticle extends SpriteBillboardParticle {
+public class SculkTendrilParticle extends SingleQuadParticle {
 	private static final Random RANDOM = new Random();
-	private final SpriteProvider provider;
+	private final SpriteSet provider;
 	private boolean wasOnGround = false;
 
-	public SculkTendrilParticle(ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ, SpriteProvider spriteProvider) {
-		super(world, x + (RANDOM.nextFloat() * 2f - 1.0f), y, z + (RANDOM.nextFloat() * 2f - 1.0f), velocityX, velocityY, velocityZ);
-		this.setSprite(spriteProvider.getSprite(0, 1));
+	public SculkTendrilParticle(ClientLevel world, double x, double y, double z, double velocityX, double velocityY, double velocityZ, SpriteSet spriteProvider) {
+		super(world, x + (RANDOM.nextFloat() * 2f - 1.0f), y, z + (RANDOM.nextFloat() * 2f - 1.0f), velocityX, velocityY, velocityZ, spriteProvider.get(0, 1));
+		this.setSprite(spriteProvider.get(0, 1));
 		provider = spriteProvider;
-		this.maxAge = 100;
+		this.lifetime = 100;
 
-		this.scale = 0f;
-		this.collidesWithWorld = true;
+		this.quadSize = 0f;
+		this.hasPhysics = true;
+	}
+
+	// 26.4 port: upstream drew this quad by hand, turned to the camera around the vertical axis only; the same quad in
+	// vanilla's vertex order is turned by a further 180 degrees around Y
+	@Override
+	public void extract(QuadParticleRenderState state, Camera camera, float tickDelta) {
+		this.extractRotatedQuad(state, camera, new Quaternionf().rotateXYZ(0f, (float) Math.toRadians(-camera.yRot()), 0f).rotateY((float) Math.PI), tickDelta);
 	}
 
 	@Override
-	public void buildGeometry(VertexConsumer vertexConsumer, Camera camera, float tickDelta) {
-		Vec3d vec3d = camera.getPos();
-		float f = (float) (MathHelper.lerp(tickDelta, this.prevPosX, this.x) - vec3d.getX());
-		float g = (float) (MathHelper.lerp(tickDelta, this.prevPosY, this.y) - vec3d.getY());
-		float h = (float) (MathHelper.lerp(tickDelta, this.prevPosZ, this.z) - vec3d.getZ());
+	protected int getLightCoords(float tickDelta) {
+		return LightCoordsUtil.FULL_BRIGHT;
+	}
 
-		Vector3f[] Vec3fs = new Vector3f[]{new Vector3f(-1.0F, -1.0F, 0.0F), new Vector3f(-1.0F, 1.0F, 0.0F), new Vector3f(1.0F, 1.0F, 0.0F), new Vector3f(1.0F, -1.0F, 0.0F)};
-		float j = this.getSize(tickDelta);
-
-		for (int k = 0; k < 4; ++k) {
-			Vector3f Vec3f2 = Vec3fs[k];
-			Vec3f2.rotate(new Quaternionf().rotateXYZ(0f, (float) Math.toRadians(-camera.getYaw()), 0f));
-			Vec3f2.mul(j);
-			Vec3f2.add(f, g, h);
-		}
-
-		float minU = this.getMinU();
-		float maxU = this.getMaxU();
-		float minV = this.getMinV();
-		float maxV = this.getMaxV();
-		int l = LightmapTextureManager.MAX_LIGHT_COORDINATE;
-
-		vertexConsumer.vertex(Vec3fs[0].x(), Vec3fs[0].y(), Vec3fs[0].z()).texture(maxU, maxV).color(red, green, blue, alpha).light(l);
-		vertexConsumer.vertex(Vec3fs[1].x(), Vec3fs[1].y(), Vec3fs[1].z()).texture(maxU, minV).color(red, green, blue, alpha).light(l);
-		vertexConsumer.vertex(Vec3fs[2].x(), Vec3fs[2].y(), Vec3fs[2].z()).texture(minU, minV).color(red, green, blue, alpha).light(l);
-		vertexConsumer.vertex(Vec3fs[3].x(), Vec3fs[3].y(), Vec3fs[3].z()).texture(minU, maxV).color(red, green, blue, alpha).light(l);
+	@Override
+	protected Layer getLayer() {
+		return Layer.TRANSLUCENT;
 	}
 
 	@Override
@@ -66,60 +51,56 @@ public class SculkTendrilParticle extends SpriteBillboardParticle {
 			return;
 		}
 		if (!wasOnGround) {
-			this.repositionFromBoundingBox();
+			this.setLocationFromBoundingbox();
 			wasOnGround = true;
 		}
-		if (this.age++ < this.maxAge) {
-			if (this.scale == 0f) {
+		if (this.age++ < this.lifetime) {
+			if (this.quadSize == 0f) {
 				this.y -= 0.4f;
 			}
-			if (this.scale < 0.4f) {
-				this.scale = Math.min(0.4f, this.scale + 0.05f);
+			if (this.quadSize < 0.4f) {
+				this.quadSize = Math.min(0.4f, this.quadSize + 0.05f);
 				this.y += 0.05f;
 			}
 			if (this.age == 75) {
-				this.setSprite(provider.getSprite(1, 1));
+				this.setSprite(provider.get(1, 1));
 			}
 		}
-		this.setBoundingBox(this.getBoundingBox().expand(0, 1, 0));
+		this.setBoundingBox(this.getBoundingBox().inflate(0, 1, 0));
 
 
-		this.prevPosX = this.x;
-		this.prevPosY = this.y;
-		this.prevPosZ = this.z;
-		this.prevAngle = this.angle;
+		this.xo = this.x;
+		this.yo = this.y;
+		this.zo = this.z;
+		this.oRoll = this.roll;
 
-		if (this.age >= this.maxAge) {
-			this.scale = Math.max(0f, this.scale - 0.05f);
+		if (this.age >= this.lifetime) {
+			this.quadSize = Math.max(0f, this.quadSize - 0.05f);
 			this.y -= 0.05f;
 
-			if (this.scale <= 0f) {
-				this.markDead();
+			if (this.quadSize <= 0f) {
+				this.remove();
 			}
 		}
 	}
 
 	@Override
-	protected void repositionFromBoundingBox() {
-		Box box = this.getBoundingBox();
+	protected void setLocationFromBoundingbox() {
+		AABB box = this.getBoundingBox();
 		this.x = (box.minX + box.maxX) / 2.0D;
 		this.y = box.minY + 0.4D;
 		this.z = (box.minZ + box.maxZ) / 2.0D;
 	}
 
-	public ParticleTextureSheet getType() {
-		return ParticleTextureSheet.PARTICLE_SHEET_TRANSLUCENT;
-	}
 
+	public static class DefaultFactory implements ParticleProvider<SimpleParticleType> {
+		private final SpriteSet spriteProvider;
 
-	public static class DefaultFactory implements ParticleFactory<SimpleParticleType> {
-		private final SpriteProvider spriteProvider;
-
-		public DefaultFactory(SpriteProvider spriteProvider) {
+		public DefaultFactory(SpriteSet spriteProvider) {
 			this.spriteProvider = spriteProvider;
 		}
 
-		public Particle createParticle(SimpleParticleType SimpleParticleType, ClientWorld clientWorld, double d, double e, double f, double g, double h, double i) {
+		public Particle createParticle(SimpleParticleType SimpleParticleType, ClientLevel clientWorld, double d, double e, double f, double g, double h, double i, RandomSource random) {
 			return new SculkTendrilParticle(clientWorld, d, e, f, g, h, i, this.spriteProvider);
 		}
 	}

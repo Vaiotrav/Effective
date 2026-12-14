@@ -2,30 +2,30 @@ package org.ladysnake.effective.cosmetics.particle;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.block.BlockState;
+import net.minecraft.client.Camera;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.*;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.particle.SimpleParticleType;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.LightType;
-import net.minecraft.world.World;
+import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.util.ARGB;
+import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
-import org.joml.Vector3f;
 import org.ladysnake.effective.utils.EffectiveUtils;
 import org.ladysnake.effective.cosmetics.particle.type.LegacyFireflyParticleType;
-
 import java.util.HashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
-public class LegacyFireflyParticle extends SpriteBillboardParticle {
+public class LegacyFireflyParticle extends SingleQuadParticle {
 	protected static final float BLINK_STEP = 0.05f;
-	private final SpriteProvider spriteProvider;
+	private final SpriteSet spriteProvider;
 	private final boolean isAttractedByLight = true;
 	protected float nextAlphaGoal = 0f;
 	protected double xTarget;
@@ -35,84 +35,76 @@ public class LegacyFireflyParticle extends SpriteBillboardParticle {
 	protected int maxHeight;
 	private BlockPos lightTarget;
 
-	public LegacyFireflyParticle(ClientWorld world, double x, double y, double z, SpriteProvider spriteProvider) {
-		super(world, x, y, z, 0f, 0f, 0f);
+	public LegacyFireflyParticle(ClientLevel world, double x, double y, double z, SpriteSet spriteProvider) {
+		super(world, x, y, z, 0f, 0f, 0f, spriteProvider.first());
 		this.spriteProvider = spriteProvider;
 
-		this.scale *= 0.25f + random.nextFloat() * 0.50f;
-		this.maxAge = ThreadLocalRandom.current().nextInt(400, 1201); // live between 20 seconds and one minute
+		this.quadSize *= 0.25f + random.nextFloat() * 0.50f;
+		this.lifetime = ThreadLocalRandom.current().nextInt(400, 1201); // live between 20 seconds and one minute
 		this.maxHeight = 4;
-		this.collidesWithWorld = true;
-		this.setSpriteForAge(spriteProvider);
+		this.hasPhysics = true;
+		this.setSpriteFromAge(spriteProvider);
 		this.alpha = 0f;
-		this.collidesWithWorld = false;
+		this.hasPhysics = false;
 	}
 
-	public static boolean canFlyThroughBlock(World world, BlockPos blockPos, BlockState blockState) {
-		return !blockState.shouldSuffocate(world, blockPos);
-	}
-
-	public ParticleTextureSheet getType() {
-		return ParticleTextureSheet.PARTICLE_SHEET_TRANSLUCENT;
+	public static boolean canFlyThroughBlock(Level world, BlockPos blockPos, BlockState blockState) {
+		return !blockState.isSuffocating(world, blockPos);
 	}
 
 	@Override
-	public void buildGeometry(VertexConsumer vertexConsumer, Camera camera, float tickDelta) {
-		Vec3d vec3d = camera.getPos();
-		float f = (float) (MathHelper.lerp(tickDelta, this.prevPosX, this.x) - vec3d.getX());
-		float g = (float) (MathHelper.lerp(tickDelta, this.prevPosY, this.y) - vec3d.getY());
-		float h = (float) (MathHelper.lerp(tickDelta, this.prevPosZ, this.z) - vec3d.getZ());
-		Quaternionf quaternion2;
-		if (this.angle == 0.0F) {
-			quaternion2 = camera.getRotation();
-		} else {
-			quaternion2 = new Quaternionf(camera.getRotation());
-			float i = MathHelper.lerp(tickDelta, this.prevAngle, this.angle);
-			quaternion2.rotateZ(i);
-		}
+	protected Layer getLayer() {
+		return Layer.TRANSLUCENT;
+	}
 
-		Vector3f Vec3f = new Vector3f(-1.0F, -1.0F, 0.0F);
-		Vec3f.rotate(quaternion2);
-		Vector3f[] Vec3fs = new Vector3f[]{new Vector3f(-1.0F, -1.0F, 0.0F), new Vector3f(-1.0F, 1.0F, 0.0F), new Vector3f(1.0F, 1.0F, 0.0F), new Vector3f(1.0F, -1.0F, 0.0F)};
-		float j = this.getSize(tickDelta);
+	@Override
+	protected int getLightCoords(float tickDelta) {
+		return LightCoordsUtil.FULL_BRIGHT;
+	}
 
-		for (int k = 0; k < 4; ++k) {
-			Vector3f Vec3f2 = Vec3fs[k];
-			Vec3f2.rotate(quaternion2);
-			Vec3f2.mul(j);
-			Vec3f2.add(f, g, h);
-		}
+	/**
+	 * Alpha of the white center layer.
+	 */
+	protected float getCenterAlpha() {
+		return 0.5f;
+	}
 
-		float minU = this.getMinU();
-		float maxU = this.getMaxU();
-		float minV = this.getMinV();
-		float maxV = this.getMaxV();
-		int l = LightmapTextureManager.MAX_LIGHT_COORDINATE;
+	// 26.4 port: upstream drew two camera-facing quads by hand, a coloured layer (top half of the texture) and a
+	// white center (bottom half), both full bright; these are the same two quads in the 26.4 particle render state
+	@Override
+	public void extract(QuadParticleRenderState state, Camera camera, float tickDelta) {
+		Quaternionf rotation = new Quaternionf();
+		this.getFacingCameraMode().setRotation(rotation, camera, tickDelta);
+		Vec3 vec3d = camera.position();
+		float f = (float) (Mth.lerp(tickDelta, this.xo, this.x) - vec3d.x());
+		float g = (float) (Mth.lerp(tickDelta, this.yo, this.y) - vec3d.y());
+		float h = (float) (Mth.lerp(tickDelta, this.zo, this.z) - vec3d.z());
+		float j = this.getQuadSize(tickDelta);
+
+		float minU = this.getU0();
+		float maxU = this.getU1();
+		float minV = this.getV0();
+		float maxV = this.getV1();
+		float midV = minV + (maxV - minV) / 2.0F;
+		int l = LightCoordsUtil.FULL_BRIGHT;
 		float a = Math.min(1f, Math.max(0f, this.alpha));
 
 		// colored layer
-		vertexConsumer.vertex(Vec3fs[0].x(), Vec3fs[0].y(), Vec3fs[0].z()).texture(maxU, minV + (maxV - minV) / 2.0F).color(this.red, this.green, this.blue, a).light(l);
-		vertexConsumer.vertex(Vec3fs[1].x(), Vec3fs[1].y(), Vec3fs[1].z()).texture(maxU, minV).color(this.red, this.green, this.blue, a).light(l);
-		vertexConsumer.vertex(Vec3fs[2].x(), Vec3fs[2].y(), Vec3fs[2].z()).texture(minU, minV).color(this.red, this.green, this.blue, a).light(l);
-		vertexConsumer.vertex(Vec3fs[3].x(), Vec3fs[3].y(), Vec3fs[3].z()).texture(minU, minV + (maxV - minV) / 2.0F).color(this.red, this.green, this.blue, a).light(l);
-
+		state.add(this.getLayer(), f, g, h, rotation.x, rotation.y, rotation.z, rotation.w, j, minU, maxU, minV, midV, ARGB.colorFromFloat(a, this.rCol, this.gCol, this.bCol), l);
 		// white center
-		vertexConsumer.vertex(Vec3fs[0].x(), Vec3fs[0].y(), Vec3fs[0].z()).texture(maxU, maxV).color(1f, 1f, 1f, 0.5f).light(l);
-		vertexConsumer.vertex(Vec3fs[1].x(), Vec3fs[1].y(), Vec3fs[1].z()).texture(maxU, minV + (maxV - minV) / 2.0F).color(1f, 1f, 1f, 0.5f).light(l);
-		vertexConsumer.vertex(Vec3fs[2].x(), Vec3fs[2].y(), Vec3fs[2].z()).texture(minU, minV + (maxV - minV) / 2.0F).color(1f, 1f, 1f, 0.5f).light(l);
-		vertexConsumer.vertex(Vec3fs[3].x(), Vec3fs[3].y(), Vec3fs[3].z()).texture(minU, maxV).color(1f, 1f, 1f, 0.5f).light(l);
+		state.add(this.getLayer(), f, g, h, rotation.x, rotation.y, rotation.z, rotation.w, j, minU, maxU, midV, maxV, ARGB.colorFromFloat(this.getCenterAlpha(), 1f, 1f, 1f), l);
 	}
 
 	public void tick() {
-		this.prevPosX = this.x;
-		this.prevPosY = this.y;
-		this.prevPosZ = this.z;
+		this.xo = this.x;
+		this.yo = this.y;
+		this.zo = this.z;
 
 		// fade and die on daytime or if old enough unless fireflies can spawn any time of day
-		if (!EffectiveUtils.isNightTime(world) || this.age++ >= this.maxAge) {
+		if (!EffectiveUtils.isNightTime(level) || this.age++ >= this.lifetime) {
 			nextAlphaGoal = 0;
 			if (this.alpha <= 0.01f) {
-				this.markDead();
+				this.remove();
 			}
 		}
 
@@ -127,28 +119,28 @@ public class LegacyFireflyParticle extends SpriteBillboardParticle {
 			}
 		}
 
-		this.targetChangeCooldown -= (new Vec3d(x, y, z).squaredDistanceTo(prevPosX, prevPosY, prevPosZ) < 0.0125) ? 10 : 1;
+		this.targetChangeCooldown -= (new Vec3(x, y, z).distanceToSqr(xo, yo, zo) < 0.0125) ? 10 : 1;
 
-		if ((this.world.getTime() % 20 == 0) && ((xTarget == 0 && yTarget == 0 && zTarget == 0) || new Vec3d(x, y, z).squaredDistanceTo(xTarget, yTarget, zTarget) < 9 || targetChangeCooldown <= 0)) {
+		if ((this.level.getGameTime() % 20 == 0) && ((xTarget == 0 && yTarget == 0 && zTarget == 0) || new Vec3(x, y, z).distanceToSqr(xTarget, yTarget, zTarget) < 9 || targetChangeCooldown <= 0)) {
 			selectBlockTarget();
 		}
 
-		Vec3d targetVector = new Vec3d(this.xTarget - this.x, this.yTarget - this.y, this.zTarget - this.z);
+		Vec3 targetVector = new Vec3(this.xTarget - this.x, this.yTarget - this.y, this.zTarget - this.z);
 		double length = targetVector.length();
-		targetVector = targetVector.multiply(0.1 / length);
+		targetVector = targetVector.scale(0.1 / length);
 
-		BlockPos blockPos = BlockPos.ofFloored(this.x, this.y - 0.1, this.z);
-		if (!canFlyThroughBlock(this.world, blockPos, this.world.getBlockState(blockPos))) {
-			velocityX = (0.9) * velocityX + (0.1) * targetVector.x;
-			velocityY = 0.05;
-			velocityZ = (0.9) * velocityZ + (0.1) * targetVector.z;
+		BlockPos blockPos = BlockPos.containing(this.x, this.y - 0.1, this.z);
+		if (!canFlyThroughBlock(this.level, blockPos, this.level.getBlockState(blockPos))) {
+			xd = (0.9) * xd + (0.1) * targetVector.x;
+			yd = 0.05;
+			zd = (0.9) * zd + (0.1) * targetVector.z;
 		} else {
-			velocityX = (0.9) * velocityX + (0.1) * targetVector.x;
-			velocityY = (0.9) * velocityY + (0.1) * targetVector.y;
-			velocityZ = (0.9) * velocityZ + (0.1) * targetVector.z;
+			xd = (0.9) * xd + (0.1) * targetVector.x;
+			yd = (0.9) * yd + (0.1) * targetVector.y;
+			zd = (0.9) * zd + (0.1) * targetVector.z;
 		}
-		if (!BlockPos.ofFloored(x, y, z).equals(this.getTargetPosition())) {
-			this.move(velocityX, velocityY, velocityZ);
+		if (!BlockPos.containing(x, y, z).equals(this.getTargetPosition())) {
+			this.move(xd, yd, zd);
 		}
 	}
 
@@ -157,9 +149,9 @@ public class LegacyFireflyParticle extends SpriteBillboardParticle {
 			// Behaviour
 			double groundLevel = 0;
 			for (int i = 0; i < 20; i++) {
-				BlockPos checkedPos = BlockPos.ofFloored(this.x, this.y - i, this.z);
-				BlockState checkedBlock = this.world.getBlockState(checkedPos);
-				if (canFlyThroughBlock(this.world, checkedPos, checkedBlock)) {
+				BlockPos checkedPos = BlockPos.containing(this.x, this.y - i, this.z);
+				BlockState checkedBlock = this.level.getBlockState(checkedPos);
+				if (canFlyThroughBlock(this.level, checkedPos, checkedBlock)) {
 					groundLevel = this.y - i;
 				}
 				if (groundLevel != 0) break;
@@ -169,8 +161,8 @@ public class LegacyFireflyParticle extends SpriteBillboardParticle {
 			this.yTarget = Math.min(Math.max(this.y + EffectiveUtils.getRandomFloatOrNegative(this.random) * 2, groundLevel), groundLevel + maxHeight);
 			this.zTarget = this.z + EffectiveUtils.getRandomFloatOrNegative(this.random) * 10;
 
-			BlockPos targetPos = BlockPos.ofFloored(this.xTarget, this.yTarget, this.zTarget);
-			if (!canFlyThroughBlock(this.world, targetPos, this.world.getBlockState(targetPos))) {
+			BlockPos targetPos = BlockPos.containing(this.xTarget, this.yTarget, this.zTarget);
+			if (!canFlyThroughBlock(this.level, targetPos, this.level.getBlockState(targetPos))) {
 				this.yTarget += 1;
 			}
 
@@ -186,7 +178,7 @@ public class LegacyFireflyParticle extends SpriteBillboardParticle {
 			this.y = this.lightTarget.getY() + 1;
 			this.z = this.lightTarget.getZ();
 
-			if (this.world.getLightLevel(LightType.BLOCK, BlockPos.ofFloored(x, y, z)) > 0 && !this.world.isDay()) {
+			if (this.level.getBrightness(LightLayer.BLOCK, BlockPos.containing(x, y, z)) > 0 && !this.level.isBrightOutside()) {
 				this.lightTarget = getMostLitBlockAround();
 			} else {
 				this.lightTarget = null;
@@ -197,7 +189,7 @@ public class LegacyFireflyParticle extends SpriteBillboardParticle {
 	}
 
 	public BlockPos getTargetPosition() {
-		return BlockPos.ofFloored(this.xTarget, this.yTarget + 0.5, this.zTarget);
+		return BlockPos.containing(this.xTarget, this.yTarget + 0.5, this.zTarget);
 	}
 
 	private BlockPos getMostLitBlockAround() {
@@ -207,32 +199,32 @@ public class LegacyFireflyParticle extends SpriteBillboardParticle {
 		for (int x = -1; x <= 1; x++) {
 			for (int y = -1; y <= 1; y++) {
 				for (int z = -1; z <= 1; z++) {
-					BlockPos bp = BlockPos.ofFloored(this.x + x, this.y + y, this.z + z);
-					randBlocks.put(bp, this.world.getLightLevel(LightType.BLOCK, bp));
+					BlockPos bp = BlockPos.containing(this.x + x, this.y + y, this.z + z);
+					randBlocks.put(bp, this.level.getBrightness(LightLayer.BLOCK, bp));
 				}
 			}
 		}
 
 		// get other random blocks to find a different light source
 		for (int i = 0; i < 15; i++) {
-			BlockPos randBP = BlockPos.ofFloored(this.x + EffectiveUtils.getRandomFloatOrNegative(this.random) * 10, this.y + EffectiveUtils.getRandomFloatOrNegative(this.random) * 10, this.z + EffectiveUtils.getRandomFloatOrNegative(this.random) * 10);
-			randBlocks.put(randBP, this.world.getLightLevel(LightType.BLOCK, randBP));
+			BlockPos randBP = BlockPos.containing(this.x + EffectiveUtils.getRandomFloatOrNegative(this.random) * 10, this.y + EffectiveUtils.getRandomFloatOrNegative(this.random) * 10, this.z + EffectiveUtils.getRandomFloatOrNegative(this.random) * 10);
+			randBlocks.put(randBP, this.level.getBrightness(LightLayer.BLOCK, randBP));
 		}
 
 		return randBlocks.entrySet().stream().max((entry1, entry2) -> entry1.getValue() > entry2.getValue() ? 1 : -1).get().getKey();
 	}
 
 	@Environment(EnvType.CLIENT)
-	public static class DefaultFactory implements ParticleFactory<SimpleParticleType> {
-		private final SpriteProvider spriteProvider;
+	public static class DefaultFactory implements ParticleProvider<SimpleParticleType> {
+		private final SpriteSet spriteProvider;
 
-		public DefaultFactory(SpriteProvider spriteProvider) {
+		public DefaultFactory(SpriteSet spriteProvider) {
 			this.spriteProvider = spriteProvider;
 		}
 
 		@Nullable
 		@Override
-		public Particle createParticle(SimpleParticleType parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
+		public Particle createParticle(SimpleParticleType parameters, ClientLevel world, double x, double y, double z, double velocityX, double velocityY, double velocityZ, RandomSource random) {
 			LegacyFireflyParticle instance = new LegacyFireflyParticle(world, x, y, z, spriteProvider);
 			if (parameters instanceof LegacyFireflyParticleType fireflyParameters && fireflyParameters.initialData != null) {
 				int color = fireflyParameters.initialData.color;
@@ -241,9 +233,9 @@ public class LegacyFireflyParticle extends SpriteBillboardParticle {
 				float g = (float) (color >> 8 & 0xFF) / 255.0f;
 				float b = (float) (color & 0xFF) / 255.0f;
 
-				instance.red = r;
-				instance.green = g;
-				instance.blue = b;
+				instance.rCol = r;
+				instance.gCol = g;
+				instance.bCol = b;
 			}
 			return instance;
 		}

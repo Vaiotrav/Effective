@@ -2,62 +2,67 @@ package org.ladysnake.effective.particle;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.particle.*;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.particle.SimpleParticleType;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.particle.Particle;
+import net.minecraft.client.particle.ParticleProvider;
+import net.minecraft.client.particle.SingleQuadParticle;
+import net.minecraft.client.particle.SpriteSet;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.util.RandomSource;
 
-public class BubbleParticle extends SpriteBillboardParticle {
-	public BubbleParticle(ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ, SpriteProvider spriteProvider) {
-		super(world, x, y, z, velocityX, velocityY, velocityZ);
+public class BubbleParticle extends SingleQuadParticle {
+	public BubbleParticle(ClientLevel world, double x, double y, double z, double velocityX, double velocityY, double velocityZ, SpriteSet spriteProvider) {
+		super(world, x, y, z, velocityX, velocityY, velocityZ, spriteProvider.first());
 
-		this.velocityX = velocityX;
-		this.velocityY = velocityY;
-		this.velocityZ = velocityZ;
-		this.velocityMultiplier = .9f;
+		this.xd = velocityX;
+		this.yd = velocityY;
+		this.zd = velocityZ;
+		this.friction = .9f;
 
-		this.maxAge = 60 + world.random.nextInt(60);
-		this.scale = .05f + world.random.nextFloat() * .05f;
+		this.lifetime = 60 + world.getRandom().nextInt(60);
+		this.quadSize = .05f + world.getRandom().nextFloat() * .05f;
 
-		this.setSpriteForAge(spriteProvider);
+		this.setSpriteFromAge(spriteProvider);
 	}
 
-	public ParticleTextureSheet getType() {
-		return ParticleTextureSheet.PARTICLE_SHEET_OPAQUE;
+	@Override
+	protected Layer getLayer() {
+		return Layer.OPAQUE;
 	}
 
 	public void tick() {
-		this.prevPosX = this.x;
-		this.prevPosY = this.y;
-		this.prevPosZ = this.z;
-		if (this.age++ >= this.maxAge || !world.isWater(BlockPos.ofFloored(this.x, this.y, this.z))) {
-			this.markDead();
+		this.xo = this.x;
+		this.yo = this.y;
+		this.zo = this.z;
+		if (this.age++ >= this.lifetime || !level.isWaterAt(BlockPos.containing(this.x, this.y, this.z))) {
+			this.remove();
 		} else {
-			this.move(this.velocityX, this.velocityY, this.velocityZ);
-			if (this.ascending && this.y == this.prevPosY) {
-				this.velocityX *= 1.1;
-				this.velocityZ *= 1.1;
+			this.move(this.xd, this.yd, this.zd);
+			if (this.speedUpWhenYMotionIsBlocked && this.y == this.yo) {
+				this.xd *= 1.1;
+				this.zd *= 1.1;
 			}
 
-			this.velocityX = this.velocityX * (double) this.velocityMultiplier;
-			this.velocityZ = this.velocityZ * (double) this.velocityMultiplier;
+			this.xd = this.xd * (double) this.friction;
+			this.zd = this.zd * (double) this.friction;
 			if (this.onGround) {
-				this.velocityX *= 0.7F;
-				this.velocityZ *= 0.7F;
+				this.xd *= 0.7F;
+				this.zd *= 0.7F;
 			}
 		}
 	}
 
 	@Environment(EnvType.CLIENT)
-	public static class Factory implements ParticleFactory<SimpleParticleType> {
-		private final SpriteProvider spriteProvider;
+	public static class Factory implements ParticleProvider<SimpleParticleType> {
+		private final SpriteSet spriteProvider;
 
-		public Factory(SpriteProvider spriteProvider) {
+		public Factory(SpriteSet spriteProvider) {
 			this.spriteProvider = spriteProvider;
 		}
 
 		@Override
-		public Particle createParticle(SimpleParticleType parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
+		public Particle createParticle(SimpleParticleType parameters, ClientLevel world, double x, double y, double z, double velocityX, double velocityY, double velocityZ, RandomSource random) {
 			return new BubbleParticle(world, x, y, z, velocityX, velocityY, velocityZ, this.spriteProvider);
 		}
 	}

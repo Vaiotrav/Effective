@@ -2,8 +2,8 @@ package org.ladysnake.effective.particle.types;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.particle.ParticleEffect;
-import net.minecraft.particle.SimpleParticleType;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.SimpleParticleType;
 import org.ladysnake.effective.particle.contracts.SplashParticleInitialData;
 
 @Environment(EnvType.CLIENT)
@@ -14,7 +14,7 @@ public class SplashParticleType extends SimpleParticleType {
 		super(alwaysShow);
 	}
 
-	public ParticleEffect setData(SplashParticleInitialData target) {
+	public ParticleOptions setData(SplashParticleInitialData target) {
 		this.initialData = target;
 		return this;
 	}

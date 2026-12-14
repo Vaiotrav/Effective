@@ -1,7 +1,7 @@
 package org.ladysnake.effective.mixin.water;
 
-import net.minecraft.entity.Entity;
-import net.minecraft.world.World;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
 import org.ladysnake.effective.EffectiveConfig;
 import org.ladysnake.effective.world.SplashSpawner;
 import org.spongepowered.asm.mixin.Mixin;
@@ -13,11 +13,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Entity.class)
 public abstract class EntitySplashMixin {
 	@Shadow
-	private World world;
+	private Level level;
 
-	@Inject(method = "onSwimmingStart", at = @At("TAIL"))
+	@Inject(method = "doWaterSplashEffect", at = @At("TAIL"))
 	protected void onSwimmingStart(CallbackInfo callbackInfo) {
-		if (this.world.isClient && EffectiveConfig.splashes) {
+		if (this.level.isClientSide() && EffectiveConfig.splashes) {
 			SplashSpawner.trySpawnSplash((Entity) (Object) this);
 		}
 	}

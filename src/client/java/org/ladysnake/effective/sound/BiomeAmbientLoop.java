@@ -1,26 +1,25 @@
 package org.ladysnake.effective.sound;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.sound.MovingSoundInstance;
-import net.minecraft.client.sound.SoundInstance;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
 import org.ladysnake.effective.EffectiveConfig;
 
-public class BiomeAmbientLoop extends MovingSoundInstance {
+public class BiomeAmbientLoop extends AbstractTickableSoundInstance {
 	private static final int TRANSITION_TIME = 100;
-	private final ClientPlayerEntity player;
+	private final LocalPlayer player;
 	private int transitionTimer;
 	private final AmbientCondition ambientConditions;
 
-	public BiomeAmbientLoop(ClientPlayerEntity player, SoundEvent ambientSound, AmbientCondition ambientConditions) {
-		super(ambientSound, SoundCategory.AMBIENT, SoundInstance.createRandom());
+	public BiomeAmbientLoop(LocalPlayer player, SoundEvent ambientSound, AmbientCondition ambientConditions) {
+		super(ambientSound, SoundSource.AMBIENT, SoundInstance.createUnseededRandom());
 		this.player = player;
-		this.repeat = true;
-		this.repeatDelay = 0;
+		this.looping = true;
+		this.delay = 0;
 		this.volume = 0.001F;
 		this.relative = true;
 		this.ambientConditions = ambientConditions;
@@ -40,12 +39,12 @@ public class BiomeAmbientLoop extends MovingSoundInstance {
 			case WATER -> waterVolume;
 		};
 
-		ClientWorld world = MinecraftClient.getInstance().world;
-		if (world != null && !this.player.isRemoved() && !this.player.isSubmergedInWater() && this.transitionTimer >= 0 && volumeAdjustor > 0) {
-			this.transitionTimer = Math.min(this.transitionTimer + (this.ambientConditions.predicate().shouldPlay(this.player.getWorld(), this.player.getBlockPos(), this.player) ? 1 : -1), TRANSITION_TIME);
-			this.volume = MathHelper.clamp((float) this.transitionTimer / (float) TRANSITION_TIME, 0.0F, volumeAdjustor);
+		ClientLevel world = Minecraft.getInstance().level;
+		if (world != null && !this.player.isRemoved() && !this.player.isUnderWater() && this.transitionTimer >= 0 && volumeAdjustor > 0) {
+			this.transitionTimer = Math.min(this.transitionTimer + (this.ambientConditions.predicate().shouldPlay(this.player.level(), this.player.blockPosition(), this.player) ? 1 : -1), TRANSITION_TIME);
+			this.volume = Math.clamp((float) this.transitionTimer / (float) TRANSITION_TIME, 0.0F, volumeAdjustor);
 		} else {
-			this.setDone();
+			this.stop();
 		}
 	}
 }

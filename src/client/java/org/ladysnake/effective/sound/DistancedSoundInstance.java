@@ -1,43 +1,45 @@
 package org.ladysnake.effective.sound;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.client.sound.TickableSoundInstance;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.random.Random;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.client.resources.sounds.TickableSoundInstance;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 
-public class DistancedSoundInstance extends PositionedSoundInstance implements TickableSoundInstance {
-	private static final Random RANDOM = Random.create();
+public class DistancedSoundInstance extends SimpleSoundInstance implements TickableSoundInstance {
+	private static final RandomSource RANDOM = RandomSource.create();
 	private final float maxDistance;
 
-	public DistancedSoundInstance(SoundEvent soundEvent, SoundCategory soundCategory, float pitch, BlockPos blockPos, float maxDistance) {
+	public DistancedSoundInstance(SoundEvent soundEvent, SoundSource soundCategory, float pitch, BlockPos blockPos, float maxDistance) {
 		super(soundEvent, soundCategory, 0.0f, pitch, RANDOM, blockPos);
 		this.maxDistance = maxDistance;
-		this.repeat = false;
+		this.looping = false;
 	}
 
 	public static DistancedSoundInstance ambient(SoundEvent soundEvent, float pitch, BlockPos blockPos, float maxDistance) {
-		return new DistancedSoundInstance(soundEvent, SoundCategory.AMBIENT, pitch, blockPos, maxDistance);
+		return new DistancedSoundInstance(soundEvent, SoundSource.AMBIENT, pitch, blockPos, maxDistance);
 	}
 
 	@Override
-	public AttenuationType getAttenuationType() {
-		return AttenuationType.NONE;
+	public SoundInstance.Attenuation getAttenuation() {
+		return SoundInstance.Attenuation.NONE;
 	}
 
 	@Override
-	public boolean isDone() {
+	public boolean isStopped() {
 		return false;
 	}
 
 	@Override
 	public void tick() {
-		if (MinecraftClient.getInstance().player != null) {
-			float distance = MathHelper.sqrt((float) MinecraftClient.getInstance().player.getPos().squaredDistanceTo(this.x, this.y, this.z));
-			this.volume = MathHelper.clampedLerp(0f, 1.0f, 1.0f - distance / this.maxDistance);
+		if (Minecraft.getInstance().player != null) {
+			float distance = Mth.sqrt((float) Minecraft.getInstance().player.position().distanceToSqr(this.x, this.y, this.z));
+			// 26.4: clampedLerp now takes the delta first
+			this.volume = Mth.clampedLerp(1.0f - distance / this.maxDistance, 0f, 1.0f);
 		}
 	}
 }

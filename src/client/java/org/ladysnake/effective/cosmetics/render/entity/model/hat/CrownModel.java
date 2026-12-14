@@ -1,17 +1,22 @@
 package org.ladysnake.effective.cosmetics.render.entity.model.hat;
 
 import net.minecraft.client.model.*;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.entity.EntityRendererFactory;
-import net.minecraft.client.render.entity.model.EntityModelLayer;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.model.geom.ModelLayerLocation;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.geom.builders.CubeDeformation;
+import net.minecraft.client.model.geom.builders.CubeListBuilder;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.model.geom.builders.MeshDefinition;
+import net.minecraft.client.model.geom.builders.PartDefinition;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.resources.Identifier;
 import org.ladysnake.effective.cosmetics.EffectiveCosmetics;
 
 public class CrownModel extends OverheadModel {
-	public static final EntityModelLayer MODEL_LAYER = new EntityModelLayer(Identifier.of(EffectiveCosmetics.MODID, "crown"), "main");
+	public static final ModelLayerLocation MODEL_LAYER = new ModelLayerLocation(Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "crown"), "main");
 
-	public CrownModel(EntityRendererFactory.Context ctx) {
+	public CrownModel(EntityRendererProvider.Context ctx) {
 		super(ctx, MODEL_LAYER);
 
 		ModelPart crown = this.head.getChild("crown");
@@ -25,26 +30,21 @@ public class CrownModel extends OverheadModel {
 		setRotationAngle(south_r1, -0.2618F, 0.0F, 0.0F);
 	}
 
-	public static TexturedModelData getTexturedModelData() {
-		ModelData modelData = new ModelData();
-		ModelPartData modelPartData = modelData.getRoot();
-		ModelPartData modelPartData1 = modelPartData.addChild("head", ModelPartBuilder.create().uv(0, 7).cuboid(-4.0F, -8.0F, -4.0F, 8.0F, 8.0F, 8.0F, new Dilation(-4.0f)), ModelTransform.pivot(0.0F, 0.0F, 0.0F));
-		ModelPartData modelPartData2 = modelPartData1.addChild("crown", ModelPartBuilder.create().uv(0, 0).cuboid(-4.0F, -13.0F, -4.0F, 8.0F, 8.0F, 8.0F, new Dilation(-0.5f)), ModelTransform.pivot(0.0F, -4.0F, 0.0F));
-		modelPartData2.addChild("west_r1", ModelPartBuilder.create().uv(7, 39).cuboid(-4.0F, -8.0F, 3.0F, 8.0F, 8.0F, 1.0F, new Dilation(-0.5F)), ModelTransform.pivot(0.0F, -7.0F, 0.0F));
-		modelPartData2.addChild("north_r1", ModelPartBuilder.create().uv(7, 15).cuboid(-4.0F, -8.0F, 3.0F, 8.0F, 8.0F, 1.0F, new Dilation(-0.5F)), ModelTransform.pivot(0.0F, -7.0F, 0.0F));
-		modelPartData2.addChild("east_r1", ModelPartBuilder.create().uv(7, 23).cuboid(-4.0F, -8.0F, 3.0F, 8.0F, 8.0F, 1.0F, new Dilation(-0.5F)), ModelTransform.pivot(0.0F, -7.0F, 0.0F));
-		modelPartData2.addChild("south_r1", ModelPartBuilder.create().uv(7, 31).cuboid(-4.0F, -8.0F, 3.0F, 8.0F, 8.0F, 1.0F, new Dilation(-0.5F)), ModelTransform.pivot(0.0F, -7.0F, 0.0F));
-		return TexturedModelData.of(modelData, 32, 48);
-	}
-
-	@Override
-	public void render(MatrixStack matrices, VertexConsumer vertices, int light, int overlay, int color) {
-		head.render(matrices, vertices, light, overlay);
+	public static LayerDefinition getTexturedModelData() {
+		MeshDefinition modelData = new MeshDefinition();
+		PartDefinition modelPartData = modelData.getRoot();
+		PartDefinition modelPartData1 = modelPartData.addOrReplaceChild("head", CubeListBuilder.create().texOffs(0, 7).addBox(-4.0F, -8.0F, -4.0F, 8.0F, 8.0F, 8.0F, new CubeDeformation(-4.0f)), PartPose.offset(0.0F, 0.0F, 0.0F));
+		PartDefinition modelPartData2 = modelPartData1.addOrReplaceChild("crown", CubeListBuilder.create().texOffs(0, 0).addBox(-4.0F, -13.0F, -4.0F, 8.0F, 8.0F, 8.0F, new CubeDeformation(-0.5f)), PartPose.offset(0.0F, -4.0F, 0.0F));
+		modelPartData2.addOrReplaceChild("west_r1", CubeListBuilder.create().texOffs(7, 39).addBox(-4.0F, -8.0F, 3.0F, 8.0F, 8.0F, 1.0F, new CubeDeformation(-0.5F)), PartPose.offset(0.0F, -7.0F, 0.0F));
+		modelPartData2.addOrReplaceChild("north_r1", CubeListBuilder.create().texOffs(7, 15).addBox(-4.0F, -8.0F, 3.0F, 8.0F, 8.0F, 1.0F, new CubeDeformation(-0.5F)), PartPose.offset(0.0F, -7.0F, 0.0F));
+		modelPartData2.addOrReplaceChild("east_r1", CubeListBuilder.create().texOffs(7, 23).addBox(-4.0F, -8.0F, 3.0F, 8.0F, 8.0F, 1.0F, new CubeDeformation(-0.5F)), PartPose.offset(0.0F, -7.0F, 0.0F));
+		modelPartData2.addOrReplaceChild("south_r1", CubeListBuilder.create().texOffs(7, 31).addBox(-4.0F, -8.0F, 3.0F, 8.0F, 8.0F, 1.0F, new CubeDeformation(-0.5F)), PartPose.offset(0.0F, -7.0F, 0.0F));
+		return LayerDefinition.create(modelData, 32, 48);
 	}
 
 	public void setRotationAngle(ModelPart bone, float x, float y, float z) {
-		bone.pitch = x;
-		bone.yaw = y;
-		bone.roll = z;
+		bone.xRot = x;
+		bone.yRot = y;
+		bone.zRot = z;
 	}
 }

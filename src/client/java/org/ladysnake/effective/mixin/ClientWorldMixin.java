@@ -1,25 +1,6 @@
 package org.ladysnake.effective.mixin;
 
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
-import net.minecraft.block.Block;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.render.WorldRenderer;
-import net.minecraft.client.sound.TickableSoundInstance;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.registry.DynamicRegistryManager;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.registry.tag.BlockTags;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.random.Random;
-import net.minecraft.util.profiler.Profiler;
-import net.minecraft.world.MutableWorldProperties;
-import net.minecraft.world.World;
-import net.minecraft.world.biome.Biome;
-import net.minecraft.world.biome.BiomeKeys;
-import net.minecraft.world.dimension.DimensionType;
 import org.ladysnake.effective.index.EffectiveAmbientConditions;
 import org.ladysnake.effective.sound.AmbientCondition;
 import org.ladysnake.effective.sound.BiomeAmbientLoop;
@@ -38,57 +19,70 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.time.LocalDate;
 import java.time.Month;
-import java.util.function.Supplier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.resources.sounds.TickableSoundInstance;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.world.level.storage.WritableLevelData;
 
-@Mixin(ClientWorld.class)
-public abstract class ClientWorldMixin extends World {
+@Mixin(ClientLevel.class)
+public abstract class ClientWorldMixin extends Level {
 	@Shadow
 	@Final
-	private MinecraftClient client;
+	private Minecraft minecraft;
 
-	@Shadow
-	@Final
-	private WorldRenderer worldRenderer;
-
-	protected ClientWorldMixin(MutableWorldProperties properties, RegistryKey<World> registryRef, DynamicRegistryManager registryManager, RegistryEntry<DimensionType> dimensionEntry, Supplier<Profiler> profiler, boolean isClient, boolean debugWorld, long biomeAccess, int maxChainedNeighborUpdates) {
-		super(properties, registryRef, registryManager, dimensionEntry, profiler, isClient, debugWorld, biomeAccess, maxChainedNeighborUpdates);
+	protected ClientWorldMixin(WritableLevelData properties, ResourceKey<Level> registryRef, RegistryAccess registryManager, Holder<DimensionType> dimensionEntry, boolean isClient, int maxChainedNeighborUpdates) {
+		super(properties, registryRef, registryManager, dimensionEntry, isClient, maxChainedNeighborUpdates);
 	}
 
-	@ModifyConstant(method = "doRandomBlockDisplayTicks", constant = @Constant(intValue = 667))
+	@ModifyConstant(method = "animateTick(III)V", constant = @Constant(intValue = 667))
 	public int effective$multiplyRandomBlockDisplayTicksFrequency(int constant) {
 		return Math.round(667 * EffectiveConfig.randomBlockDisplayTicksFrequencyMultiplier);
 	}
 
-	@ModifyConstant(method = "doRandomBlockDisplayTicks", constant = @Constant(intValue = 16))
+	@ModifyConstant(method = "animateTick(III)V", constant = @Constant(intValue = 16))
 	public int effective$overwriteRandomBlockDisplayTicksDistanceClose(int constant) {
 		return EffectiveConfig.randomBlockDisplayTicksDistanceClose;
 	}
 
-	@ModifyConstant(method = "doRandomBlockDisplayTicks", constant = @Constant(intValue = 32))
+	@ModifyConstant(method = "animateTick(III)V", constant = @Constant(intValue = 32))
 	public int effective$overwriteRandomBlockDisplayTicksDistanceFar(int constant) {
 		return EffectiveConfig.randomBlockDisplayTicksDistanceFar;
 	}
 
-	@WrapWithCondition(method = "doRandomBlockDisplayTicks", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/world/ClientWorld;randomBlockDisplayTick(IIIILnet/minecraft/util/math/random/Random;Lnet/minecraft/block/Block;Lnet/minecraft/util/math/BlockPos$Mutable;)V", ordinal = 0))
-	public boolean effective$cancelRandomBlockDisplayTicksClose(ClientWorld instance, int centerX, int centerY, int centerZ, int radius, Random random, Block block, BlockPos.Mutable pos) {
+	@WrapWithCondition(method = "animateTick(III)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientLevel;doAnimateTick(IIIILnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/block/Block;Lnet/minecraft/core/BlockPos$MutableBlockPos;)V", ordinal = 0))
+	public boolean effective$cancelRandomBlockDisplayTicksClose(ClientLevel instance, int centerX, int centerY, int centerZ, int radius, RandomSource random, Block block, BlockPos.MutableBlockPos pos) {
 		return EffectiveConfig.randomBlockDisplayTicksDistanceClose > 0;
 	}
 
-	@WrapWithCondition(method = "doRandomBlockDisplayTicks", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/world/ClientWorld;randomBlockDisplayTick(IIIILnet/minecraft/util/math/random/Random;Lnet/minecraft/block/Block;Lnet/minecraft/util/math/BlockPos$Mutable;)V", ordinal = 1))
-	public boolean effective$cancelRandomBlockDisplayTicksFar(ClientWorld instance, int centerX, int centerY, int centerZ, int radius, Random random, Block block, BlockPos.Mutable pos) {
+	@WrapWithCondition(method = "animateTick(III)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientLevel;doAnimateTick(IIIILnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/block/Block;Lnet/minecraft/core/BlockPos$MutableBlockPos;)V", ordinal = 1))
+	public boolean effective$cancelRandomBlockDisplayTicksFar(ClientLevel instance, int centerX, int centerY, int centerZ, int radius, RandomSource random, Block block, BlockPos.MutableBlockPos pos) {
 		return EffectiveConfig.randomBlockDisplayTicksDistanceFar > 0;
 	}
 
-	@Inject(method = "randomBlockDisplayTick", slice = @Slice(from = @At(value = "INVOKE", target = "Lnet/minecraft/world/biome/Biome;getParticleConfig()Ljava/util/Optional;")),
-		at = @At(value = "INVOKE", target = "Ljava/util/Optional;ifPresent(Ljava/util/function/Consumer;)V", ordinal = 0, shift = At.Shift.AFTER))
-	private void effective$spawnEffectsFromRandomBlockDisplayTicks(int centerX, int centerY, int centerZ, int radius, Random random, Block block, BlockPos.Mutable blockPos, CallbackInfo ci) {
-		BlockPos.Mutable pos = blockPos.add(MathHelper.floor(EffectiveUtils.getRandomFloatOrNegative(this.random) * 50), MathHelper.floor(EffectiveUtils.getRandomFloatOrNegative(this.random) * 10), MathHelper.floor(EffectiveUtils.getRandomFloatOrNegative(this.random) * 50)).mutableCopy();
-		BlockPos.Mutable pos2 = pos.mutableCopy();
-		RegistryEntry<Biome> biome = this.getBiome(pos);
+	// 26.4: biome ambient particles moved from Biome#getAmbientParticle().ifPresent(...) to the AMBIENT_PARTICLES
+	// environment attribute; inject at that lookup, which sits in the same "not a full block" branch as before.
+	@Inject(method = "doAnimateTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/attribute/EnvironmentAttributeSystem;getValue(Lnet/minecraft/world/attribute/EnvironmentAttribute;Lnet/minecraft/core/BlockPos;)Ljava/lang/Object;", ordinal = 0))
+	private void effective$spawnEffectsFromRandomBlockDisplayTicks(int centerX, int centerY, int centerZ, int radius, RandomSource random, Block block, BlockPos.MutableBlockPos blockPos, CallbackInfo ci) {
+		BlockPos.MutableBlockPos pos = blockPos.offset(Mth.floor(EffectiveUtils.getRandomFloatOrNegative(this.random) * 50), Mth.floor(EffectiveUtils.getRandomFloatOrNegative(this.random) * 10), Mth.floor(EffectiveUtils.getRandomFloatOrNegative(this.random) * 50)).mutable();
+		BlockPos.MutableBlockPos pos2 = pos.mutable();
+		Holder<Biome> biome = this.getBiome(pos);
 
 		// FIREFLIES
-		if (EffectiveConfig.fireflyDensity > 0 && EffectiveUtils.isNightTime((ClientWorld) (Object) this)) {
-			FireflySpawnSetting fireflySpawnSetting = SpawnSettings.FIREFLIES.get(biome.getKey().get());
+		if (EffectiveConfig.fireflyDensity > 0 && EffectiveUtils.isNightTime((ClientLevel) (Object) this)) {
+			FireflySpawnSetting fireflySpawnSetting = SpawnSettings.FIREFLIES.get(biome.unwrapKey().get());
 			if (fireflySpawnSetting != null) {
 				if (random.nextFloat() * 500f <= fireflySpawnSetting.spawnChance() * EffectiveConfig.fireflyDensity && pos.getY() > this.getSeaLevel()) {
 					for (int y = this.getSeaLevel(); y <= this.getSeaLevel() * 2; y++) {
@@ -105,13 +99,13 @@ public abstract class ClientWorldMixin extends World {
 			}
 		}
 
-		pos = blockPos.add(MathHelper.floor(EffectiveUtils.getRandomFloatOrNegative(this.random) * 50), MathHelper.floor(EffectiveUtils.getRandomFloatOrNegative(this.random) * 25), MathHelper.floor(EffectiveUtils.getRandomFloatOrNegative(this.random) * 50)).mutableCopy();
+		pos = blockPos.offset(Mth.floor(EffectiveUtils.getRandomFloatOrNegative(this.random) * 50), Mth.floor(EffectiveUtils.getRandomFloatOrNegative(this.random) * 25), Mth.floor(EffectiveUtils.getRandomFloatOrNegative(this.random) * 50)).mutable();
 
 		// WILL O' WISP
 		if (EffectiveConfig.willOWispDensity > 0) {
-			if (biome.matchesKey(BiomeKeys.SOUL_SAND_VALLEY)) {
+			if (biome.is(Biomes.SOUL_SAND_VALLEY)) {
 				if (random.nextFloat() * 100f <= 0.01f * EffectiveConfig.willOWispDensity) {
-					if (this.getBlockState(pos).isIn(BlockTags.SOUL_FIRE_BASE_BLOCKS)) {
+					if (this.getBlockState(pos).is(BlockTags.SOUL_FIRE_BASE_BLOCKS)) {
 						this.addParticle(Effective.WILL_O_WISP, pos.getX(), pos.getY(), pos.getZ(), 0, 0, 0);
 					}
 				}
@@ -127,19 +121,19 @@ public abstract class ClientWorldMixin extends World {
 
 	@Inject(method = "tick", at = @At(value = "HEAD"))
 	private void effective$playAmbience(CallbackInfo ci) {
-		ClientPlayerEntity clientPlayerEntity = client.player;
+		LocalPlayer clientPlayerEntity = minecraft.player;
 		if (clientPlayerEntity != null) {
 			for (AmbientCondition ambientCondition : EffectiveAmbientConditions.INSTANCE) {
-				if (ambientCondition.predicate().shouldPlay(client.world, client.player.getBlockPos(), client.player)) {
+				if (ambientCondition.predicate().shouldPlay(minecraft.level, minecraft.player.blockPosition(), minecraft.player)) {
 					boolean allow = true;
-					for (TickableSoundInstance tickingSound : client.getSoundManager().soundSystem.tickingSounds) {
-						if (tickingSound != null && tickingSound.getId().equals(ambientCondition.event().getId())) {
+					for (TickableSoundInstance tickingSound : minecraft.getSoundManager().soundEngine.tickingSounds) {
+						if (tickingSound != null && tickingSound.getIdentifier().equals(ambientCondition.event().location())) {
 							allow = false;
 							break;
 						}
 					}
 					if (allow) {
-						client.getSoundManager().play(new BiomeAmbientLoop(clientPlayerEntity, ambientCondition.event(), ambientCondition));
+						minecraft.getSoundManager().play(new BiomeAmbientLoop(clientPlayerEntity, ambientCondition.event(), ambientCondition));
 					}
 				}
 			}

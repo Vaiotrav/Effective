@@ -2,67 +2,72 @@ package org.ladysnake.effective.particle;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.particle.*;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.particle.SimpleParticleType;
+import net.minecraft.client.Camera;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.particle.Particle;
+import net.minecraft.client.particle.ParticleProvider;
+import net.minecraft.client.particle.SingleQuadParticle;
+import net.minecraft.client.particle.SpriteSet;
+import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.util.RandomSource;
 import org.joml.Quaternionf;
 
 import java.util.Random;
 
-public class RippleParticle extends SpriteBillboardParticle {
-	public final SpriteProvider spriteProvider;
+public class RippleParticle extends SingleQuadParticle {
+	public final SpriteSet spriteProvider;
 
-	public RippleParticle(ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ, SpriteProvider spriteProvider) {
-		super(world, x, y, z, velocityX, velocityY, velocityZ);
+	public RippleParticle(ClientLevel world, double x, double y, double z, double velocityX, double velocityY, double velocityZ, SpriteSet spriteProvider) {
+		super(world, x, y, z, velocityX, velocityY, velocityZ, spriteProvider.first());
 
 		this.spriteProvider = spriteProvider;
-		this.setSpriteForAge(spriteProvider);
+		this.setSpriteFromAge(spriteProvider);
 
-		this.velocityX = 0;
-		this.velocityY = 0;
-		this.velocityZ = 0;
+		this.xd = 0;
+		this.yd = 0;
+		this.zd = 0;
 
 		int scaleAgeModifier = 1 + new Random().nextInt(10);
-		this.scale *= 2f + random.nextFloat() / 10f * scaleAgeModifier;
-		this.maxAge = 10 + new Random().nextInt(scaleAgeModifier);
+		this.quadSize *= 2f + random.nextFloat() / 10f * scaleAgeModifier;
+		this.lifetime = 10 + new Random().nextInt(scaleAgeModifier);
 	}
 
-	public ParticleTextureSheet getType() {
-		return ParticleTextureSheet.PARTICLE_SHEET_TRANSLUCENT;
+	@Override
+	protected Layer getLayer() {
+		return Layer.TRANSLUCENT;
 	}
 
 	@Override
 	public void tick() {
-		this.prevPosX = this.x;
-		this.prevPosY = this.y;
-		this.prevPosZ = this.z;
+		this.xo = this.x;
+		this.yo = this.y;
+		this.zo = this.z;
 
-		if (this.age++ >= this.maxAge) {
-			this.markDead();
+		if (this.age++ >= this.lifetime) {
+			this.remove();
 		}
 
-		this.setSpriteForAge(spriteProvider);
+		this.setSpriteFromAge(spriteProvider);
 	}
 
 	@Override
-	public void buildGeometry(VertexConsumer vertexConsumer, Camera camera, float tickDelta) {
+	public void extract(QuadParticleRenderState state, Camera camera, float tickDelta) {
 		Quaternionf quaternionf = new Quaternionf();
 		quaternionf.rotateX((float) Math.toRadians(-90f));
-		this.method_60373(vertexConsumer, camera, quaternionf, tickDelta);
+		this.extractRotatedQuad(state, camera, quaternionf, tickDelta);
 	}
 
 	@Environment(EnvType.CLIENT)
-	public static class Factory implements ParticleFactory<SimpleParticleType> {
-		private final SpriteProvider spriteProvider;
+	public static class Factory implements ParticleProvider<SimpleParticleType> {
+		private final SpriteSet spriteProvider;
 
-		public Factory(SpriteProvider spriteProvider) {
+		public Factory(SpriteSet spriteProvider) {
 			this.spriteProvider = spriteProvider;
 		}
 
 		@Override
-		public Particle createParticle(SimpleParticleType parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
+		public Particle createParticle(SimpleParticleType parameters, ClientLevel world, double x, double y, double z, double velocityX, double velocityY, double velocityZ, RandomSource random) {
 			return new RippleParticle(world, x, y, z, velocityX, velocityY, velocityZ, this.spriteProvider);
 		}
 	}

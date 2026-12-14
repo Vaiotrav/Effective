@@ -1,12 +1,11 @@
 package org.ladysnake.effective.mixin.spectral_arrows;
 
-import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.entity.EntityRenderer;
-import net.minecraft.client.render.entity.EntityRendererFactory;
-import net.minecraft.client.render.entity.ProjectileEntityRenderer;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.projectile.PersistentProjectileEntity;
-import net.minecraft.entity.projectile.SpectralArrowEntity;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.ArrowRenderer;
+import net.minecraft.client.renderer.entity.state.ArrowRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.world.entity.EntityTypes;
 import org.ladysnake.effective.EffectiveConfig;
 import org.ladysnake.effective.particle.contracts.ColoredParticleInitialData;
 import org.spongepowered.asm.mixin.Mixin;
@@ -14,23 +13,21 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(ProjectileEntityRenderer.class)
-public abstract class SpectralArrowTrailRenderer<T extends PersistentProjectileEntity> extends EntityRenderer<T> {
+@Mixin(ArrowRenderer.class)
+public abstract class SpectralArrowTrailRenderer {
 //	private static final RenderLayer TRAIL_TYPE = LodestoneRenderTypeRegistry.ADDITIVE_TEXTURE_TRIANGLE.apply(RenderTypeToken.createCachedToken(Effective.id("textures/vfx/light_trail.png")));
-
-	protected SpectralArrowTrailRenderer(EntityRendererFactory.Context ctx) {
-		super(ctx);
-	}
 
 //	public RenderLayer getTrailRenderType() {
 //		return TRAIL_TYPE;
 //	}
 
 	// spectral arrow trail and twinkle
-	@Inject(method = "render(Lnet/minecraft/entity/projectile/PersistentProjectileEntity;FFLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider;I)V", at = @At("TAIL"))
-	public void render(T entity, float entityYaw, float tickDelta, MatrixStack matrixStack, VertexConsumerProvider vertexConsumerProvider, int light, CallbackInfo ci) {
+	// 26.4: entity rendering is render-state based (render -> submit). Upstream 1.21.1 already had the trail and
+	// twinkle code commented out (Lodestone was removed), so this hook does nothing visible, as upstream.
+	@Inject(method = "submit(Lnet/minecraft/client/renderer/entity/state/ArrowRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V", at = @At("TAIL"))
+	public void render(ArrowRenderState renderState, PoseStack matrixStack, SubmitNodeCollector submitNodeCollector, CameraRenderState cameraRenderState, CallbackInfo ci) {
 		// new render
-		if (EffectiveConfig.spectralArrowTrails != EffectiveConfig.TrailOptions.NONE && entity instanceof SpectralArrowEntity spectralArrowEntity && !spectralArrowEntity.isInvisible()) {
+		if (EffectiveConfig.spectralArrowTrails != EffectiveConfig.TrailOptions.NONE && renderState.entityType == EntityTypes.SPECTRAL_ARROW && !renderState.isInvisible) {
 			ColoredParticleInitialData data = new ColoredParticleInitialData(0xFFFF77);
 
 			// trail

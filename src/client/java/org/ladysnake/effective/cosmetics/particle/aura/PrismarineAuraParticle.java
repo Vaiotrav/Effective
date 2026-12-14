@@ -1,65 +1,65 @@
 package org.ladysnake.effective.cosmetics.particle.aura;
 
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
-import net.minecraft.client.particle.ParticleFactory;
-import net.minecraft.client.particle.SpriteProvider;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.particle.SimpleParticleType;
-
+import net.minecraft.client.particle.ParticleProvider;
+import net.minecraft.client.particle.SpriteSet;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.util.RandomSource;
 import java.util.concurrent.ThreadLocalRandom;
 
 public class PrismarineAuraParticle extends PrismarineCrystalParticle {
-	public PrismarineAuraParticle(ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ, SpriteProvider spriteProvider) {
+	public PrismarineAuraParticle(ClientLevel world, double x, double y, double z, double velocityX, double velocityY, double velocityZ, SpriteSet spriteProvider) {
 		super(world, x, y, z, velocityX, velocityY, velocityZ, spriteProvider);
 
 		this.setPos(this.x + TwilightLegacyFireflyParticle.getWanderingDistance(this.random), this.y + random.nextFloat() * 2d, this.z + TwilightLegacyFireflyParticle.getWanderingDistance(this.random));
 
-		this.maxAge = ThreadLocalRandom.current().nextInt(100, 400);
+		this.lifetime = ThreadLocalRandom.current().nextInt(100, 400);
 	}
 
 	public void tick() {
-		if (this.age++ < this.maxAge) {
+		if (this.age++ < this.lifetime) {
 			this.alpha = Math.min(1f, this.alpha + 0.1f);
 		}
 
-		this.prevPosX = this.x;
-		this.prevPosY = this.y;
-		this.prevPosZ = this.z;
+		this.xo = this.x;
+		this.yo = this.y;
+		this.zo = this.z;
 
-		this.move(this.velocityX, this.velocityY, this.velocityZ);
+		this.move(this.xd, this.yd, this.zd);
 
-		if (this.age >= this.maxAge) {
+		if (this.age >= this.lifetime) {
 			this.alpha = Math.max(0f, this.alpha - 0.1f);
 
 			if (this.alpha <= 0f) {
-				this.markDead();
+				this.remove();
 			}
 		}
 
-		this.red = 0.8f + (float) Math.sin(this.age / 10f) * 0.2f;
+		this.rCol = 0.8f + (float) Math.sin(this.age / 10f) * 0.2f;
 //        this.blue = 0.9f + (float) Math.cos(this.age/10f) * 0.1f;
 
-		this.prevAngle = this.angle;
+		this.oRoll = this.roll;
 		if (this.onGround) {
-			this.velocityX = 0;
-			this.velocityY = 0;
-			this.velocityZ = 0;
+			this.xd = 0;
+			this.yd = 0;
+			this.zd = 0;
 		}
 
-		if (this.velocityY != 0) {
-			this.angle += Math.PI * Math.sin(rotationFactor * this.age) / 2;
+		if (this.yd != 0) {
+			this.roll += Math.PI * Math.sin(rotationFactor * this.age) / 2;
 		}
 	}
 
 
-	public static class DefaultFactory implements ParticleFactory<SimpleParticleType> {
-		private final SpriteProvider spriteProvider;
+	public static class DefaultFactory implements ParticleProvider<SimpleParticleType> {
+		private final SpriteSet spriteProvider;
 
-		public DefaultFactory(SpriteProvider spriteProvider) {
+		public DefaultFactory(SpriteSet spriteProvider) {
 			this.spriteProvider = spriteProvider;
 		}
 
-		public Particle createParticle(SimpleParticleType SimpleParticleType, ClientWorld clientWorld, double d, double e, double f, double g, double h, double i) {
+		public Particle createParticle(SimpleParticleType SimpleParticleType, ClientLevel clientWorld, double d, double e, double f, double g, double h, double i, RandomSource random) {
 			return new PrismarineAuraParticle(clientWorld, d, e, f, g, h, i, this.spriteProvider);
 		}
 	}

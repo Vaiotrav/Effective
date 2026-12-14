@@ -2,23 +2,23 @@ package org.ladysnake.effective.mixin.glow_squids;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.passive.GlowSquidEntity;
-import net.minecraft.entity.passive.SquidEntity;
-import net.minecraft.particle.ParticleEffect;
-import net.minecraft.world.World;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.animal.squid.GlowSquid;
+import net.minecraft.world.entity.animal.squid.Squid;
+import net.minecraft.world.level.Level;
 import org.ladysnake.effective.EffectiveConfig;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-@Mixin(GlowSquidEntity.class)
-public class GlowsquidParticleEffectSwapper extends SquidEntity {
-	public GlowsquidParticleEffectSwapper(EntityType<? extends SquidEntity> entityType, World world) {
+@Mixin(GlowSquid.class)
+public class GlowsquidParticleEffectSwapper extends Squid {
+	public GlowsquidParticleEffectSwapper(EntityType<? extends Squid> entityType, Level world) {
 		super(entityType, world);
 	}
 
-	@WrapOperation(method = "tickMovement", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;addParticle(Lnet/minecraft/particle/ParticleEffect;DDDDDD)V"))
-	private void effective$swapGlowsquidParticles(World world, ParticleEffect particleEffect, double x, double y, double z, double velX, double velY, double velZ, Operation<Void> voidOperation) {
+	@WrapOperation(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;addParticle(Lnet/minecraft/core/particles/ParticleOptions;DDDDDD)V"))
+	private void effective$swapGlowsquidParticles(Level world, ParticleOptions particleEffect, double x, double y, double z, double velX, double velY, double velZ, Operation<Void> voidOperation) {
 		if (EffectiveConfig.improvedGlowSquidParticles) {
 			if (random.nextInt(5) == 0) {
 				float spreadDivider = 1.2f;

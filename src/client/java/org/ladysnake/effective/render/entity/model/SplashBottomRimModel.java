@@ -1,37 +1,31 @@
 package org.ladysnake.effective.render.entity.model;
 
-import net.minecraft.client.model.*;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.entity.model.EntityModel;
-import net.minecraft.client.render.entity.model.EntityModelLayer;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.Entity;
+import net.minecraft.client.model.Model;
+import net.minecraft.client.model.geom.ModelLayerLocation;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.geom.builders.CubeListBuilder;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.model.geom.builders.MeshDefinition;
+import net.minecraft.client.model.geom.builders.PartDefinition;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.util.Unit;
 import org.ladysnake.effective.Effective;
 
-public class SplashBottomRimModel<T extends Entity> extends EntityModel<T> {
-	public static final EntityModelLayer MODEL_LAYER = new EntityModelLayer(Effective.id("splash_bottom_rim"), "main");
-	private final ModelPart splash;
+// 26.4 port: models are no longer entity models; the root (holding the single "splash_rim" part) is rendered as a whole
+public class SplashBottomRimModel extends Model<Unit> {
+	public static final ModelLayerLocation MODEL_LAYER = new ModelLayerLocation(Effective.id("splash_bottom_rim"), "main");
 
 	public SplashBottomRimModel(ModelPart root) {
-		this.splash = root.getChild("splash_rim");
+		super(root, RenderTypes::entityTranslucent);
 	}
 
-	public static TexturedModelData getTexturedModelData() {
-		ModelData modelData = new ModelData();
-		ModelPartData modelPartData = modelData.getRoot();
+	public static LayerDefinition getTexturedModelData() {
+		MeshDefinition modelData = new MeshDefinition();
+		PartDefinition modelPartData = modelData.getRoot();
 
-		modelPartData.addChild("splash_rim", ModelPartBuilder.create().uv(0, 0).cuboid(-6.0F, 0.0F, -6.0F, 12.0F, 0.0F, 12.0F), ModelTransform.pivot(0.0F, 0.0f, 0.0F));
+		modelPartData.addOrReplaceChild("splash_rim", CubeListBuilder.create().texOffs(0, 0).addBox(-6.0F, 0.0F, -6.0F, 12.0F, 0.0F, 12.0F), PartPose.offset(0.0F, 0.0f, 0.0F));
 
-		return TexturedModelData.of(modelData, 48, 28);
-	}
-
-	@Override
-	public void render(MatrixStack matrices, VertexConsumer vertices, int light, int overlay, int color) {
-		splash.render(matrices, vertices, light, overlay, color);
-	}
-
-	@Override
-	public void setAngles(T entity, float limbAngle, float limbDistance, float animationProgress, float headYaw, float headPitch) {
-
+		return LayerDefinition.create(modelData, 48, 28);
 	}
 }

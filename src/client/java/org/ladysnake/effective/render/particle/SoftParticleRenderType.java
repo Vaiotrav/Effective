@@ -1,48 +1,37 @@
 package org.ladysnake.effective.render.particle;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.ShaderProgram;
-import net.minecraft.client.particle.ParticleTextureSheet;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.texture.SpriteAtlasTexture;
-import net.minecraft.client.texture.TextureManager;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+import net.minecraft.client.particle.SingleQuadParticle;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.variant.ParticleRenderPipelineVariant;
 
-import java.util.Objects;
+/**
+ * 26.4 stand-in for upstream's soft particle sheet. Like upstream, these particles never write to the depth buffer,
+ * so a big, mostly transparent quad (the waterfall mist) cannot hide the particles, clouds and rain drawn after it.
+ * Vanilla's translucent particles do write depth when "Improved Transparency" is off. With it on, vanilla's
+ * order-independent transparency never writes depth, so vanilla's translucent pipelines are used as they are.
+ * Upstream's depth-fade shader is not ported: the edges are not softened where the quad meets geometry.
+ */
+public final class SoftParticleRenderType {
+	private static final ParticleRenderPipelineVariant NO_DEPTH_WRITE = new ParticleRenderPipelineVariant(
+		"effective_soft",
+		new ColorTargetState(BlendFunction.TRANSLUCENT),
+		new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false),
+		true,
+		true
+	);
 
-public class SoftParticleRenderType implements ParticleTextureSheet {
-	@NotNull
-	public static final SoftParticleRenderType SOFT_PARTICLE = new SoftParticleRenderType();
-	private static ShaderProgram softParticle;
+	public static final SingleQuadParticle.Layer SOFT_PARTICLE = new SingleQuadParticle.Layer(
+		true,
+		SingleQuadParticle.Layer.TRANSLUCENT.textureAtlasLocation(),
+		oitStage -> oitStage == null
+			? RenderPipelines.particle(new RenderPipelines.ParticleParameters(NO_DEPTH_WRITE, null))
+			: SingleQuadParticle.Layer.TRANSLUCENT.pipelineProvider().apply(oitStage)
+	);
 
-	@Override
-	public @Nullable BufferBuilder begin(Tessellator tessellator, TextureManager textureManager) {
-		final MinecraftClient minecraft = MinecraftClient.getInstance();
-
-		RenderSystem.setShader(() -> softParticle);
-
-		// Disallow soft particles from writing to the depth buffer
-		RenderSystem.depthMask(false);
-
-		// Set `Sampler0` to the particle atlas
-		// noinspection deprecation
-		RenderSystem.setShaderTexture(0, SpriteAtlasTexture.PARTICLE_ATLAS_TEXTURE);
-
-		RenderSystem.enableBlend();
-		RenderSystem.defaultBlendFunc();
-
-		// Set the sampler for the depth texture
-		softParticle.addSampler("DiffuseDepthSampler", minecraft.getFramebuffer().getDepthAttachment());
-
-		return tessellator.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR_LIGHT);
-	}
-
-	public static void loadShader(@NotNull final ShaderProgram shader) {
-		softParticle = Objects.requireNonNull(shader);
+	private SoftParticleRenderType() {
 	}
 }

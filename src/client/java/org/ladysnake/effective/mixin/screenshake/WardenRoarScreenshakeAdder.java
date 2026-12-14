@@ -1,17 +1,17 @@
 package org.ladysnake.effective.mixin.screenshake;
 
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.mob.HostileEntity;
-import net.minecraft.entity.mob.WardenEntity;
-import net.minecraft.world.World;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.monster.warden.Warden;
+import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
 
-@Mixin(WardenEntity.class)
-public abstract class WardenRoarScreenshakeAdder extends HostileEntity {
+@Mixin(Warden.class)
+public abstract class WardenRoarScreenshakeAdder extends Monster {
 	//	public ScreenshakeInstance roarScreenShake;
 //	public int ticksSinceAnimationStart = 0;
 //
-	protected WardenRoarScreenshakeAdder(EntityType<? extends HostileEntity> entityType, World world) {
+	protected WardenRoarScreenshakeAdder(EntityType<? extends Monster> entityType, Level world) {
 		super(entityType, world);
 	}
 //

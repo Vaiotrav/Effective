@@ -1,13 +1,12 @@
 package org.ladysnake.effective.cosmetics.data;
 
-import net.minecraft.particle.SimpleParticleType;
-import net.minecraft.util.math.random.Random;
-
 import java.util.function.Supplier;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.util.RandomSource;
 
 public record AuraData(SimpleParticleType particle, Supplier<AuraSettings> auraSettingsSupplier) {
 
-	public boolean shouldAddParticle(Random random, int age) {
+	public boolean shouldAddParticle(RandomSource random, int age) {
 
 		AuraSettings settings = auraSettingsSupplier().get();
 		if (settings.spawnRate() == 0) return false;

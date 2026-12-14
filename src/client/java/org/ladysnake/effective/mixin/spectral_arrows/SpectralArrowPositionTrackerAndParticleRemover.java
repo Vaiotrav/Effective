@@ -3,23 +3,23 @@ package org.ladysnake.effective.mixin.spectral_arrows;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.projectile.PersistentProjectileEntity;
-import net.minecraft.entity.projectile.SpectralArrowEntity;
-import net.minecraft.particle.ParticleEffect;
-import net.minecraft.world.World;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.SpectralArrow;
+import net.minecraft.world.level.Level;
 import org.ladysnake.effective.EffectiveConfig;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(SpectralArrowEntity.class)
-public abstract class SpectralArrowPositionTrackerAndParticleRemover extends PersistentProjectileEntity {
+@Mixin(SpectralArrow.class)
+public abstract class SpectralArrowPositionTrackerAndParticleRemover extends AbstractArrow {
 //	@Unique
 //	public final TrailPointBuilder trailPointBuilder = TrailPointBuilder.create(20);
 
-	protected SpectralArrowPositionTrackerAndParticleRemover(EntityType<? extends PersistentProjectileEntity> entityType, World world) {
+	protected SpectralArrowPositionTrackerAndParticleRemover(EntityType<? extends AbstractArrow> entityType, Level world) {
 		super(entityType, world);
 	}
 
@@ -32,8 +32,8 @@ public abstract class SpectralArrowPositionTrackerAndParticleRemover extends Per
 		}
 	}
 
-	@WrapOperation(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;addParticle(Lnet/minecraft/particle/ParticleEffect;DDDDDD)V"))
-	public void tick(World world, ParticleEffect parameters, double x, double y, double z, double velocityX, double velocityY, double velocityZ, Operation<Void> voidOperation) {
+	@WrapOperation(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;addParticle(Lnet/minecraft/core/particles/ParticleOptions;DDDDDD)V"))
+	public void tick(Level world, ParticleOptions parameters, double x, double y, double z, double velocityX, double velocityY, double velocityZ, Operation<Void> voidOperation) {
 		if (EffectiveConfig.spectralArrowTrails == EffectiveConfig.TrailOptions.NONE) {
 			voidOperation.call(world, parameters, x, y, z, velocityX, velocityY, velocityZ);
 		}

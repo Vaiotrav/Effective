@@ -1,22 +1,23 @@
 package org.ladysnake.effective.particle;
 
-import foundry.veil.api.client.render.VeilRenderSystem;
-import foundry.veil.api.client.render.light.PointLight;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.particle.*;
-import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.particle.SimpleParticleType;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.LightType;
-import net.minecraft.world.World;
-import net.minecraft.world.biome.Biome;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.particle.Particle;
+import net.minecraft.client.particle.ParticleProvider;
+import net.minecraft.client.particle.SingleQuadParticle;
+import net.minecraft.client.particle.SpriteSet;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import org.ladysnake.effective.EffectiveConfig;
-import org.ladysnake.effective.index.EffectiveLights;
 import org.ladysnake.effective.settings.SpawnSettings;
 import org.ladysnake.effective.settings.data.FireflySpawnSetting;
 import org.ladysnake.effective.utils.EffectiveUtils;
@@ -25,7 +26,7 @@ import java.awt.*;
 import java.util.HashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
-public class FireflyParticle extends SpriteBillboardParticle {
+public class FireflyParticle extends SingleQuadParticle {
 	protected static final float BLINK_STEP = 0.05f;
 	protected float nextAlphaGoal = 0f;
 	protected double xTarget;
@@ -34,69 +35,50 @@ public class FireflyParticle extends SpriteBillboardParticle {
 	protected int maxHeight;
 	private BlockPos lightTarget;
 
-	PointLight light;
 
-	public FireflyParticle(ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ, SpriteProvider spriteProvider) {
-		super(world, x, y, z, velocityX, velocityY, velocityZ);
+	public FireflyParticle(ClientLevel world, double x, double y, double z, double velocityX, double velocityY, double velocityZ, SpriteSet spriteProvider) {
+		super(world, x, y, z, velocityX, velocityY, velocityZ, spriteProvider.get(world.getRandom()));
 
-		this.setSprite(spriteProvider);
-
-		this.maxAge = ThreadLocalRandom.current().nextInt(400, 1200); // live between 20 seconds and one minute
+		this.lifetime = ThreadLocalRandom.current().nextInt(400, 1200); // live between 20 seconds and one minute
 		this.maxHeight = 4;
 		this.alpha = 0f;
-		this.collidesWithWorld = false;
-		this.scale = 0.02f + random.nextFloat() * 0.02f;
+		this.hasPhysics = false;
+		this.quadSize = 0.02f + random.nextFloat() * 0.02f;
 
 		Color color = Color.GREEN;
-		RegistryEntry<Biome> biome = world.getBiome(BlockPos.ofFloored(x, y, z));
-		if (biome.getKey().isPresent()) {
-			FireflySpawnSetting fireflySpawnSetting = SpawnSettings.FIREFLIES.get(biome.getKey().get());
+		Holder<Biome> biome = world.getBiome(BlockPos.containing(x, y, z));
+		if (biome.unwrapKey().isPresent()) {
+			FireflySpawnSetting fireflySpawnSetting = SpawnSettings.FIREFLIES.get(biome.unwrapKey().get());
 			if (fireflySpawnSetting != null) {
 				color = fireflySpawnSetting.color();
 			}
 		}
-		this.red = color.getRed() / 255f;
-		this.green = color.getGreen() / 255f;
-		this.blue = color.getBlue() / 255f;
+		this.rCol = color.getRed() / 255f;
+		this.gCol = color.getGreen() / 255f;
+		this.bCol = color.getBlue() / 255f;
 
-		this.light = new PointLight();
-		this.light.setBrightness(0f);
-		this.light.setColor(color.getRGB());
-		this.light.setRadius(25f * this.scale);
-		this.light.setPosition(x, y, z);
-		if (EffectiveConfig.fireflyDynamicLights) {
-			EffectiveLights.PARTICLE_LIGHTS.add(this.light);
-			VeilRenderSystem.renderer().getLightRenderer().addLight(light);
-		}
+		// 26.4 port: the Veil point light (fireflyDynamicLights) is not available, so fireflies no longer light up their surroundings
 	}
 
 	@Override
-	protected int getBrightness(float tint) {
-		return LightmapTextureManager.MAX_LIGHT_COORDINATE;
+	protected int getLightCoords(float tint) {
+		return LightCoordsUtil.FULL_BRIGHT;
 	}
 
-	@Override
-	public void markDead() {
-		super.markDead();
-		VeilRenderSystem.renderer().getLightRenderer().removeLight(this.light);
-	}
-
-	public static boolean canFlyThroughBlock(World world, BlockPos blockPos, BlockState blockState) {
-		return !blockState.shouldSuffocate(world, blockPos) && blockState.getFluidState().isEmpty();
+	public static boolean canFlyThroughBlock(Level world, BlockPos blockPos, BlockState blockState) {
+		return !blockState.isSuffocating(world, blockPos) && blockState.getFluidState().isEmpty();
 	}
 
 	public void tick() {
-		this.prevPosX = this.x;
-		this.prevPosY = this.y;
-		this.prevPosZ = this.z;
-
-		this.light.setPosition(this.x, this.y, this.z);
+		this.xo = this.x;
+		this.yo = this.y;
+		this.zo = this.z;
 
 		// fade and die on daytime or if old enough unless fireflies can spawn any time of day
-		if (!EffectiveUtils.isNightTime(world) || this.age++ >= this.maxAge) {
+		if (!EffectiveUtils.isNightTime(level) || this.age++ >= this.lifetime) {
 			nextAlphaGoal = 0;
 			if (this.alpha <= 0.01f) {
-				this.markDead();
+				this.remove();
 			}
 		}
 
@@ -110,36 +92,35 @@ public class FireflyParticle extends SpriteBillboardParticle {
 				this.alpha = Math.max(this.alpha - BLINK_STEP, 0f);
 			}
 		}
-		this.light.setBrightness(this.alpha * 4f);
 
 //		this.targetChangeCooldown -= (new Vec3d(x, y, z).squaredDistanceTo(prevPosX, prevPosY, prevPosZ) < 0.0125) ? 10 : 1;
 
-		if (random.nextInt(20) == 0 || (xTarget == 0 && yTarget == 0 && zTarget == 0) || new Vec3d(x, y, z).squaredDistanceTo(xTarget, yTarget, zTarget) < 9) {
+		if (random.nextInt(20) == 0 || (xTarget == 0 && yTarget == 0 && zTarget == 0) || new Vec3(x, y, z).distanceToSqr(xTarget, yTarget, zTarget) < 9) {
 			selectBlockTarget();
 		}
 
-		Vec3d targetVector = new Vec3d(this.xTarget - this.x, this.yTarget - this.y, this.zTarget - this.z);
+		Vec3 targetVector = new Vec3(this.xTarget - this.x, this.yTarget - this.y, this.zTarget - this.z);
 		double length = targetVector.length();
-		targetVector = targetVector.multiply(0.1 / length);
+		targetVector = targetVector.scale(0.1 / length);
 
-		BlockPos blockPos = BlockPos.ofFloored(this.x, this.y - 0.1, this.z);
-		if (!canFlyThroughBlock(this.world, blockPos, this.world.getBlockState(blockPos))) {
-			velocityX = (0.9) * velocityX + (0.1) * targetVector.x;
-			velocityY = 0.05;
-			velocityZ = (0.9) * velocityZ + (0.1) * targetVector.z;
+		BlockPos blockPos = BlockPos.containing(this.x, this.y - 0.1, this.z);
+		if (!canFlyThroughBlock(this.level, blockPos, this.level.getBlockState(blockPos))) {
+			xd = (0.9) * xd + (0.1) * targetVector.x;
+			yd = 0.05;
+			zd = (0.9) * zd + (0.1) * targetVector.z;
 		} else {
-			velocityX = (0.9) * velocityX + (0.1) * targetVector.x;
-			velocityY = (0.9) * velocityY + (0.1) * targetVector.y;
-			velocityZ = (0.9) * velocityZ + (0.1) * targetVector.z;
+			xd = (0.9) * xd + (0.1) * targetVector.x;
+			yd = (0.9) * yd + (0.1) * targetVector.y;
+			zd = (0.9) * zd + (0.1) * targetVector.z;
 		}
-		if (!BlockPos.ofFloored(x, y, z).equals(this.getTargetPosition())) {
-			this.move(velocityX, velocityY, velocityZ);
+		if (!BlockPos.containing(x, y, z).equals(this.getTargetPosition())) {
+			this.move(xd, yd, zd);
 		}
 	}
 
 	@Override
-	public ParticleTextureSheet getType() {
-		return ParticleTextureSheet.PARTICLE_SHEET_TRANSLUCENT;
+	protected Layer getLayer() {
+		return Layer.TRANSLUCENT;
 	}
 
 	private void selectBlockTarget() {
@@ -147,9 +128,9 @@ public class FireflyParticle extends SpriteBillboardParticle {
 			// Behaviour
 			double groundLevel = 0;
 			for (int i = 0; i < 20; i++) {
-				BlockPos checkedPos = BlockPos.ofFloored(this.x, this.y - i, this.z);
-				BlockState checkedBlock = this.world.getBlockState(checkedPos);
-				if (canFlyThroughBlock(this.world, checkedPos, checkedBlock)) {
+				BlockPos checkedPos = BlockPos.containing(this.x, this.y - i, this.z);
+				BlockState checkedBlock = this.level.getBlockState(checkedPos);
+				if (canFlyThroughBlock(this.level, checkedPos, checkedBlock)) {
 					groundLevel = this.y - i;
 				}
 				if (groundLevel != 0) break;
@@ -159,8 +140,8 @@ public class FireflyParticle extends SpriteBillboardParticle {
 			this.yTarget = Math.min(Math.max(this.y + EffectiveUtils.getRandomFloatOrNegative(this.random) * 2, groundLevel), groundLevel + maxHeight);
 			this.zTarget = this.z + EffectiveUtils.getRandomFloatOrNegative(this.random) * 10;
 
-			BlockPos targetPos = BlockPos.ofFloored(this.xTarget, this.yTarget, this.zTarget);
-			if (!canFlyThroughBlock(this.world, targetPos, this.world.getBlockState(targetPos))) {
+			BlockPos targetPos = BlockPos.containing(this.xTarget, this.yTarget, this.zTarget);
+			if (!canFlyThroughBlock(this.level, targetPos, this.level.getBlockState(targetPos))) {
 				this.yTarget += 1;
 			}
 
@@ -170,7 +151,7 @@ public class FireflyParticle extends SpriteBillboardParticle {
 			this.yTarget = this.lightTarget.getY() + EffectiveUtils.getRandomFloatOrNegative(this.random);
 			this.zTarget = this.lightTarget.getZ() + EffectiveUtils.getRandomFloatOrNegative(this.random);
 
-			if (this.world.getLightLevel(LightType.BLOCK, BlockPos.ofFloored(x, y, z)) > 0 && !this.world.isDay()) {
+			if (this.level.getBrightness(LightLayer.BLOCK, BlockPos.containing(x, y, z)) > 0 && !this.level.isBrightOutside()) {
 				this.lightTarget = getMostLitBlockAround();
 			} else {
 				this.lightTarget = null;
@@ -181,7 +162,7 @@ public class FireflyParticle extends SpriteBillboardParticle {
 	}
 
 	public BlockPos getTargetPosition() {
-		return BlockPos.ofFloored(this.xTarget, this.yTarget + 0.5, this.zTarget);
+		return BlockPos.containing(this.xTarget, this.yTarget + 0.5, this.zTarget);
 	}
 
 	private BlockPos getMostLitBlockAround() {
@@ -191,31 +172,31 @@ public class FireflyParticle extends SpriteBillboardParticle {
 		for (int x = -1; x <= 1; x++) {
 			for (int y = -1; y <= 1; y++) {
 				for (int z = -1; z <= 1; z++) {
-					BlockPos bp = BlockPos.ofFloored(this.x + x, this.y + y, this.z + z);
-					randBlocks.put(bp, this.world.getLightLevel(LightType.BLOCK, bp));
+					BlockPos bp = BlockPos.containing(this.x + x, this.y + y, this.z + z);
+					randBlocks.put(bp, this.level.getBrightness(LightLayer.BLOCK, bp));
 				}
 			}
 		}
 
 		// get other random blocks to find a different light source
 		for (int i = 0; i < 15; i++) {
-			BlockPos randBP = BlockPos.ofFloored(this.x + EffectiveUtils.getRandomFloatOrNegative(this.random) * 10, this.y + EffectiveUtils.getRandomFloatOrNegative(this.random) * 10, this.z + EffectiveUtils.getRandomFloatOrNegative(this.random) * 10);
-			randBlocks.put(randBP, this.world.getLightLevel(LightType.BLOCK, randBP));
+			BlockPos randBP = BlockPos.containing(this.x + EffectiveUtils.getRandomFloatOrNegative(this.random) * 10, this.y + EffectiveUtils.getRandomFloatOrNegative(this.random) * 10, this.z + EffectiveUtils.getRandomFloatOrNegative(this.random) * 10);
+			randBlocks.put(randBP, this.level.getBrightness(LightLayer.BLOCK, randBP));
 		}
 
 		return randBlocks.entrySet().stream().max((entry1, entry2) -> entry1.getValue() > entry2.getValue() ? 1 : -1).get().getKey();
 	}
 
 	@Environment(EnvType.CLIENT)
-	public static class Factory implements ParticleFactory<SimpleParticleType> {
-		private final SpriteProvider spriteProvider;
+	public static class Factory implements ParticleProvider<SimpleParticleType> {
+		private final SpriteSet spriteProvider;
 
-		public Factory(SpriteProvider spriteProvider) {
+		public Factory(SpriteSet spriteProvider) {
 			this.spriteProvider = spriteProvider;
 		}
 
 		@Override
-		public Particle createParticle(SimpleParticleType parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
+		public Particle createParticle(SimpleParticleType parameters, ClientLevel world, double x, double y, double z, double velocityX, double velocityY, double velocityZ, RandomSource random) {
 			return new FireflyParticle(world, x, y, z, velocityX, velocityY, velocityZ, this.spriteProvider);
 		}
 	}

@@ -6,20 +6,21 @@ import com.google.gson.reflect.TypeToken;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.client.particle.v1.ParticleFactoryRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
+import net.fabricmc.fabric.api.client.particle.v1.ParticleProviderRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
 import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.render.entity.feature.FeatureRendererContext;
-import net.minecraft.client.render.entity.model.PlayerEntityModel;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.particle.SimpleParticleType;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.renderer.entity.RenderLayerParent;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.core.Registry;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 import org.ladysnake.effective.settings.SpawnSettings;
 import org.ladysnake.effective.cosmetics.data.AuraData;
@@ -98,8 +99,17 @@ public class EffectiveCosmetics implements ClientModInitializer {
 
 	private static Map<UUID, PlayerCosmeticData> PLAYER_COSMETICS = Collections.emptyMap();
 
-	public static @Nullable PlayerCosmeticData getCosmeticData(PlayerEntity player) {
-		return PLAYER_COSMETICS.get(player.getUuid());
+	public static @Nullable PlayerCosmeticData getCosmeticData(Player player) {
+		return PLAYER_COSMETICS.get(player.getUUID());
+	}
+
+	/**
+	 * Finds the player a cosmetic particle belongs to.
+	 * 26.4 port: the client-side getNearestPlayer(TargetingConditions, x, y, z) is gone. Upstream's call passed no
+	 * reference entity, so its range was never applied: it returned the nearest living player who is not a spectator.
+	 */
+	public static @Nullable Player getNearestPlayer(Level world, double x, double y, double z) {
+		return world.getNearestPlayer(x, y, z, -1.0, entity -> entity.isAlive() && !entity.isSpectator());
 	}
 
 	public static void loadPlayerCosmetics() {
@@ -121,7 +131,7 @@ public class EffectiveCosmetics implements ClientModInitializer {
 			} else {
 				PLAYER_COSMETICS = Collections.emptyMap();
 			}
-		}, MinecraftClient.getInstance());
+		}, Minecraft.getInstance());
 	}
 
 	@Override
@@ -130,98 +140,98 @@ public class EffectiveCosmetics implements ClientModInitializer {
 		loadPlayerCosmetics();
 
 		// register model layers
-		EntityModelLayerRegistry.registerModelLayer(CrownModel.MODEL_LAYER, CrownModel::getTexturedModelData);
-		EntityModelLayerRegistry.registerModelLayer(HornsModel.MODEL_LAYER, HornsModel::getTexturedModelData);
-		EntityModelLayerRegistry.registerModelLayer(HaloModel.MODEL_LAYER, HaloModel::getTexturedModelData);
-		EntityModelLayerRegistry.registerModelLayer(TiaraModel.MODEL_LAYER, TiaraModel::getTexturedModelData);
-		EntityModelLayerRegistry.registerModelLayer(VoidheartTiaraModel.MODEL_LAYER, VoidheartTiaraModel::getTexturedModelData);
-		EntityModelLayerRegistry.registerModelLayer(WreathModel.MODEL_LAYER, WreathModel::getTexturedModelData);
-		EntityModelLayerRegistry.registerModelLayer(WillOWispModel.MODEL_LAYER, WillOWispModel::getTexturedModelData);
-		EntityModelLayerRegistry.registerModelLayer(LanternModel.MODEL_LAYER, LanternModel::getTexturedModelData);
-		EntityModelLayerRegistry.registerModelLayer(PrideHeartModel.MODEL_LAYER, PrideHeartModel::getTexturedModelData);
+		ModelLayerRegistry.registerModelLayer(CrownModel.MODEL_LAYER, CrownModel::getTexturedModelData);
+		ModelLayerRegistry.registerModelLayer(HornsModel.MODEL_LAYER, HornsModel::getTexturedModelData);
+		ModelLayerRegistry.registerModelLayer(HaloModel.MODEL_LAYER, HaloModel::getTexturedModelData);
+		ModelLayerRegistry.registerModelLayer(TiaraModel.MODEL_LAYER, TiaraModel::getTexturedModelData);
+		ModelLayerRegistry.registerModelLayer(VoidheartTiaraModel.MODEL_LAYER, VoidheartTiaraModel::getTexturedModelData);
+		ModelLayerRegistry.registerModelLayer(WreathModel.MODEL_LAYER, WreathModel::getTexturedModelData);
+		ModelLayerRegistry.registerModelLayer(WillOWispModel.MODEL_LAYER, WillOWispModel::getTexturedModelData);
+		ModelLayerRegistry.registerModelLayer(LanternModel.MODEL_LAYER, LanternModel::getTexturedModelData);
+		ModelLayerRegistry.registerModelLayer(PrideHeartModel.MODEL_LAYER, PrideHeartModel::getTexturedModelData);
 
 		// aura particles
-		TWILIGHT_AURA = Registry.register(Registries.PARTICLE_TYPE, Identifier.of(EffectiveCosmetics.MODID, "twilight_aura"), FabricParticleTypes.simple(true));
-		ParticleFactoryRegistry.getInstance().register(EffectiveCosmetics.TWILIGHT_AURA, TwilightLegacyFireflyParticle.DefaultFactory::new);
-		GHOSTLY_AURA = Registry.register(Registries.PARTICLE_TYPE, Identifier.of(EffectiveCosmetics.MODID, "ghostly_aura"), FabricParticleTypes.simple(true));
-		ParticleFactoryRegistry.getInstance().register(EffectiveCosmetics.GHOSTLY_AURA, GhostlyAuraParticle.DefaultFactory::new);
-		CHORUS_AURA = Registry.register(Registries.PARTICLE_TYPE, Identifier.of(EffectiveCosmetics.MODID, "chorus_aura"), FabricParticleTypes.simple(true));
-		ParticleFactoryRegistry.getInstance().register(EffectiveCosmetics.CHORUS_AURA, ChorusAuraParticle.DefaultFactory::new);
-		AUTUMN_LEAVES_AURA = Registry.register(Registries.PARTICLE_TYPE, Identifier.of(EffectiveCosmetics.MODID, "autumn_leaves"), FabricParticleTypes.simple(true));
-		ParticleFactoryRegistry.getInstance().register(EffectiveCosmetics.AUTUMN_LEAVES_AURA, AutumnLeavesParticle.DefaultFactory::new);
-		SCULK_TENDRIL_AURA = Registry.register(Registries.PARTICLE_TYPE, Identifier.of(EffectiveCosmetics.MODID, "sculk_tendril"), FabricParticleTypes.simple(true));
-		ParticleFactoryRegistry.getInstance().register(EffectiveCosmetics.SCULK_TENDRIL_AURA, SculkTendrilParticle.DefaultFactory::new);
-		SHADOWBRINGER_AURA = Registry.register(Registries.PARTICLE_TYPE, Identifier.of(EffectiveCosmetics.MODID, "shadowbringer_aura"), FabricParticleTypes.simple(true));
-		ParticleFactoryRegistry.getInstance().register(EffectiveCosmetics.SHADOWBRINGER_AURA, ShadowbringerParticle.DefaultFactory::new);
-		GOLDENROD_AURA = Registry.register(Registries.PARTICLE_TYPE, Identifier.of(EffectiveCosmetics.MODID, "goldenrod_aura"), FabricParticleTypes.simple(true));
-		ParticleFactoryRegistry.getInstance().register(EffectiveCosmetics.GOLDENROD_AURA, GoldenrodAuraParticle.DefaultFactory::new);
-		CONFETTI_AURA = Registry.register(Registries.PARTICLE_TYPE, Identifier.of(EffectiveCosmetics.MODID, "confetti"), FabricParticleTypes.simple(true));
-		ParticleFactoryRegistry.getInstance().register(EffectiveCosmetics.CONFETTI_AURA, ConfettiParticle.DefaultFactory::new);
-		PRISMATIC_CONFETTI_AURA = Registry.register(Registries.PARTICLE_TYPE, Identifier.of(EffectiveCosmetics.MODID, "prismatic_confetti"), FabricParticleTypes.simple(true));
-		ParticleFactoryRegistry.getInstance().register(EffectiveCosmetics.PRISMATIC_CONFETTI_AURA, PrismaticConfettiParticle.DefaultFactory::new);
-		PRISMARINE_AURA = Registry.register(Registries.PARTICLE_TYPE, Identifier.of(EffectiveCosmetics.MODID, "prismarine_aura"), FabricParticleTypes.simple(true));
-		ParticleFactoryRegistry.getInstance().register(EffectiveCosmetics.PRISMARINE_AURA, PrismarineAuraParticle.DefaultFactory::new);
+		TWILIGHT_AURA = Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "twilight_aura"), FabricParticleTypes.simple(true));
+		ParticleProviderRegistry.getInstance().register(EffectiveCosmetics.TWILIGHT_AURA, TwilightLegacyFireflyParticle.DefaultFactory::new);
+		GHOSTLY_AURA = Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "ghostly_aura"), FabricParticleTypes.simple(true));
+		ParticleProviderRegistry.getInstance().register(EffectiveCosmetics.GHOSTLY_AURA, GhostlyAuraParticle.DefaultFactory::new);
+		CHORUS_AURA = Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "chorus_aura"), FabricParticleTypes.simple(true));
+		ParticleProviderRegistry.getInstance().register(EffectiveCosmetics.CHORUS_AURA, ChorusAuraParticle.DefaultFactory::new);
+		AUTUMN_LEAVES_AURA = Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "autumn_leaves"), FabricParticleTypes.simple(true));
+		ParticleProviderRegistry.getInstance().register(EffectiveCosmetics.AUTUMN_LEAVES_AURA, AutumnLeavesParticle.DefaultFactory::new);
+		SCULK_TENDRIL_AURA = Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "sculk_tendril"), FabricParticleTypes.simple(true));
+		ParticleProviderRegistry.getInstance().register(EffectiveCosmetics.SCULK_TENDRIL_AURA, SculkTendrilParticle.DefaultFactory::new);
+		SHADOWBRINGER_AURA = Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "shadowbringer_aura"), FabricParticleTypes.simple(true));
+		ParticleProviderRegistry.getInstance().register(EffectiveCosmetics.SHADOWBRINGER_AURA, ShadowbringerParticle.DefaultFactory::new);
+		GOLDENROD_AURA = Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "goldenrod_aura"), FabricParticleTypes.simple(true));
+		ParticleProviderRegistry.getInstance().register(EffectiveCosmetics.GOLDENROD_AURA, GoldenrodAuraParticle.DefaultFactory::new);
+		CONFETTI_AURA = Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "confetti"), FabricParticleTypes.simple(true));
+		ParticleProviderRegistry.getInstance().register(EffectiveCosmetics.CONFETTI_AURA, ConfettiParticle.DefaultFactory::new);
+		PRISMATIC_CONFETTI_AURA = Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "prismatic_confetti"), FabricParticleTypes.simple(true));
+		ParticleProviderRegistry.getInstance().register(EffectiveCosmetics.PRISMATIC_CONFETTI_AURA, PrismaticConfettiParticle.DefaultFactory::new);
+		PRISMARINE_AURA = Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "prismarine_aura"), FabricParticleTypes.simple(true));
+		ParticleProviderRegistry.getInstance().register(EffectiveCosmetics.PRISMARINE_AURA, PrismarineAuraParticle.DefaultFactory::new);
 
         /*
                 PRIDE PETS
          */
-		PRIDE_PET = Registry.register(Registries.PARTICLE_TYPE, Identifier.of(EffectiveCosmetics.MODID, "pride_pet"), FabricParticleTypes.simple(true));
-		ParticleFactoryRegistry.getInstance().register(EffectiveCosmetics.PRIDE_PET, fabricSpriteProvider -> new PrideHeartParticle.DefaultFactory(fabricSpriteProvider, Identifier.of(EffectiveCosmetics.MODID, "textures/entity/pride_heart.png"), 1.0f, 1.0f, 1.0f));
-		GAY_PRIDE_PET = Registry.register(Registries.PARTICLE_TYPE, Identifier.of(EffectiveCosmetics.MODID, "gay_pride_pet"), FabricParticleTypes.simple(true));
-		ParticleFactoryRegistry.getInstance().register(EffectiveCosmetics.GAY_PRIDE_PET, fabricSpriteProvider -> new PrideHeartParticle.DefaultFactory(fabricSpriteProvider, Identifier.of(EffectiveCosmetics.MODID, "textures/entity/gay_pride_heart.png"), 1.0f, 1.0f, 1.0f));
-		TRANS_PRIDE_PET = Registry.register(Registries.PARTICLE_TYPE, Identifier.of(EffectiveCosmetics.MODID, "trans_pride_pet"), FabricParticleTypes.simple(true));
-		ParticleFactoryRegistry.getInstance().register(EffectiveCosmetics.TRANS_PRIDE_PET, fabricSpriteProvider -> new PrideHeartParticle.DefaultFactory(fabricSpriteProvider, Identifier.of(EffectiveCosmetics.MODID, "textures/entity/trans_pride_heart.png"), 1.0f, 1.0f, 1.0f));
-		LESBIAN_PRIDE_PET = Registry.register(Registries.PARTICLE_TYPE, Identifier.of(EffectiveCosmetics.MODID, "lesbian_pride_pet"), FabricParticleTypes.simple(true));
-		ParticleFactoryRegistry.getInstance().register(EffectiveCosmetics.LESBIAN_PRIDE_PET, fabricSpriteProvider -> new PrideHeartParticle.DefaultFactory(fabricSpriteProvider, Identifier.of(EffectiveCosmetics.MODID, "textures/entity/lesbian_pride_heart.png"), 1.0f, 1.0f, 1.0f));
-		BI_PRIDE_PET = Registry.register(Registries.PARTICLE_TYPE, Identifier.of(EffectiveCosmetics.MODID, "bi_pride_pet"), FabricParticleTypes.simple(true));
-		ParticleFactoryRegistry.getInstance().register(EffectiveCosmetics.BI_PRIDE_PET, fabricSpriteProvider -> new PrideHeartParticle.DefaultFactory(fabricSpriteProvider, Identifier.of(EffectiveCosmetics.MODID, "textures/entity/bi_pride_heart.png"), 1.0f, 1.0f, 1.0f));
-		ACE_PRIDE_PET = Registry.register(Registries.PARTICLE_TYPE, Identifier.of(EffectiveCosmetics.MODID, "ace_pride_pet"), FabricParticleTypes.simple(true));
-		ParticleFactoryRegistry.getInstance().register(EffectiveCosmetics.ACE_PRIDE_PET, fabricSpriteProvider -> new PrideHeartParticle.DefaultFactory(fabricSpriteProvider, Identifier.of(EffectiveCosmetics.MODID, "textures/entity/ace_pride_heart.png"), 1.0f, 1.0f, 1.0f));
-		NB_PRIDE_PET = Registry.register(Registries.PARTICLE_TYPE, Identifier.of(EffectiveCosmetics.MODID, "nb_pride_pet"), FabricParticleTypes.simple(true));
-		ParticleFactoryRegistry.getInstance().register(EffectiveCosmetics.NB_PRIDE_PET, fabricSpriteProvider -> new PrideHeartParticle.DefaultFactory(fabricSpriteProvider, Identifier.of(EffectiveCosmetics.MODID, "textures/entity/nb_pride_heart.png"), 1.0f, 1.0f, 1.0f));
-		INTERSEX_PRIDE_PET = Registry.register(Registries.PARTICLE_TYPE, Identifier.of(EffectiveCosmetics.MODID, "intersex_pride_pet"), FabricParticleTypes.simple(true));
-		ParticleFactoryRegistry.getInstance().register(EffectiveCosmetics.INTERSEX_PRIDE_PET, fabricSpriteProvider -> new PrideHeartParticle.DefaultFactory(fabricSpriteProvider, Identifier.of(EffectiveCosmetics.MODID, "textures/entity/intersex_pride_heart.png"), 1.0f, 1.0f, 1.0f));
-		ARO_PRIDE_PET = Registry.register(Registries.PARTICLE_TYPE, Identifier.of(EffectiveCosmetics.MODID, "aro_pride_pet"), FabricParticleTypes.simple(true));
-		ParticleFactoryRegistry.getInstance().register(EffectiveCosmetics.ARO_PRIDE_PET, fabricSpriteProvider -> new PrideHeartParticle.DefaultFactory(fabricSpriteProvider, Identifier.of(EffectiveCosmetics.MODID, "textures/entity/aro_pride_heart.png"), 1.0f, 1.0f, 1.0f));
-		PAN_PRIDE_PET = Registry.register(Registries.PARTICLE_TYPE, Identifier.of(EffectiveCosmetics.MODID, "pan_pride_pet"), FabricParticleTypes.simple(true));
-		ParticleFactoryRegistry.getInstance().register(EffectiveCosmetics.PAN_PRIDE_PET, fabricSpriteProvider -> new PrideHeartParticle.DefaultFactory(fabricSpriteProvider, Identifier.of(EffectiveCosmetics.MODID, "textures/entity/pan_pride_heart.png"), 1.0f, 1.0f, 1.0f));
-		AGENDER_PRIDE_PET = Registry.register(Registries.PARTICLE_TYPE, Identifier.of(EffectiveCosmetics.MODID, "agender_pride_pet"), FabricParticleTypes.simple(true));
-		ParticleFactoryRegistry.getInstance().register(EffectiveCosmetics.AGENDER_PRIDE_PET, fabricSpriteProvider -> new PrideHeartParticle.DefaultFactory(fabricSpriteProvider, Identifier.of(EffectiveCosmetics.MODID, "textures/entity/agender_pride_heart.png"), 1.0f, 1.0f, 1.0f));
-		GENDERFLUID_PRIDE_PET = Registry.register(Registries.PARTICLE_TYPE, Identifier.of(EffectiveCosmetics.MODID, "genderfluid_pride_pet"), FabricParticleTypes.simple(true));
-		ParticleFactoryRegistry.getInstance().register(EffectiveCosmetics.GENDERFLUID_PRIDE_PET, fabricSpriteProvider -> new PrideHeartParticle.DefaultFactory(fabricSpriteProvider, Identifier.of(EffectiveCosmetics.MODID, "textures/entity/genderfluid_pride_heart.png"), 1.0f, 1.0f, 1.0f));
+		PRIDE_PET = Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "pride_pet"), FabricParticleTypes.simple(true));
+		ParticleProviderRegistry.getInstance().register(EffectiveCosmetics.PRIDE_PET, fabricSpriteProvider -> new PrideHeartParticle.DefaultFactory(fabricSpriteProvider, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "textures/entity/pride_heart.png"), 1.0f, 1.0f, 1.0f));
+		GAY_PRIDE_PET = Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "gay_pride_pet"), FabricParticleTypes.simple(true));
+		ParticleProviderRegistry.getInstance().register(EffectiveCosmetics.GAY_PRIDE_PET, fabricSpriteProvider -> new PrideHeartParticle.DefaultFactory(fabricSpriteProvider, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "textures/entity/gay_pride_heart.png"), 1.0f, 1.0f, 1.0f));
+		TRANS_PRIDE_PET = Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "trans_pride_pet"), FabricParticleTypes.simple(true));
+		ParticleProviderRegistry.getInstance().register(EffectiveCosmetics.TRANS_PRIDE_PET, fabricSpriteProvider -> new PrideHeartParticle.DefaultFactory(fabricSpriteProvider, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "textures/entity/trans_pride_heart.png"), 1.0f, 1.0f, 1.0f));
+		LESBIAN_PRIDE_PET = Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "lesbian_pride_pet"), FabricParticleTypes.simple(true));
+		ParticleProviderRegistry.getInstance().register(EffectiveCosmetics.LESBIAN_PRIDE_PET, fabricSpriteProvider -> new PrideHeartParticle.DefaultFactory(fabricSpriteProvider, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "textures/entity/lesbian_pride_heart.png"), 1.0f, 1.0f, 1.0f));
+		BI_PRIDE_PET = Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "bi_pride_pet"), FabricParticleTypes.simple(true));
+		ParticleProviderRegistry.getInstance().register(EffectiveCosmetics.BI_PRIDE_PET, fabricSpriteProvider -> new PrideHeartParticle.DefaultFactory(fabricSpriteProvider, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "textures/entity/bi_pride_heart.png"), 1.0f, 1.0f, 1.0f));
+		ACE_PRIDE_PET = Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "ace_pride_pet"), FabricParticleTypes.simple(true));
+		ParticleProviderRegistry.getInstance().register(EffectiveCosmetics.ACE_PRIDE_PET, fabricSpriteProvider -> new PrideHeartParticle.DefaultFactory(fabricSpriteProvider, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "textures/entity/ace_pride_heart.png"), 1.0f, 1.0f, 1.0f));
+		NB_PRIDE_PET = Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "nb_pride_pet"), FabricParticleTypes.simple(true));
+		ParticleProviderRegistry.getInstance().register(EffectiveCosmetics.NB_PRIDE_PET, fabricSpriteProvider -> new PrideHeartParticle.DefaultFactory(fabricSpriteProvider, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "textures/entity/nb_pride_heart.png"), 1.0f, 1.0f, 1.0f));
+		INTERSEX_PRIDE_PET = Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "intersex_pride_pet"), FabricParticleTypes.simple(true));
+		ParticleProviderRegistry.getInstance().register(EffectiveCosmetics.INTERSEX_PRIDE_PET, fabricSpriteProvider -> new PrideHeartParticle.DefaultFactory(fabricSpriteProvider, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "textures/entity/intersex_pride_heart.png"), 1.0f, 1.0f, 1.0f));
+		ARO_PRIDE_PET = Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "aro_pride_pet"), FabricParticleTypes.simple(true));
+		ParticleProviderRegistry.getInstance().register(EffectiveCosmetics.ARO_PRIDE_PET, fabricSpriteProvider -> new PrideHeartParticle.DefaultFactory(fabricSpriteProvider, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "textures/entity/aro_pride_heart.png"), 1.0f, 1.0f, 1.0f));
+		PAN_PRIDE_PET = Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "pan_pride_pet"), FabricParticleTypes.simple(true));
+		ParticleProviderRegistry.getInstance().register(EffectiveCosmetics.PAN_PRIDE_PET, fabricSpriteProvider -> new PrideHeartParticle.DefaultFactory(fabricSpriteProvider, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "textures/entity/pan_pride_heart.png"), 1.0f, 1.0f, 1.0f));
+		AGENDER_PRIDE_PET = Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "agender_pride_pet"), FabricParticleTypes.simple(true));
+		ParticleProviderRegistry.getInstance().register(EffectiveCosmetics.AGENDER_PRIDE_PET, fabricSpriteProvider -> new PrideHeartParticle.DefaultFactory(fabricSpriteProvider, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "textures/entity/agender_pride_heart.png"), 1.0f, 1.0f, 1.0f));
+		GENDERFLUID_PRIDE_PET = Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "genderfluid_pride_pet"), FabricParticleTypes.simple(true));
+		ParticleProviderRegistry.getInstance().register(EffectiveCosmetics.GENDERFLUID_PRIDE_PET, fabricSpriteProvider -> new PrideHeartParticle.DefaultFactory(fabricSpriteProvider, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "textures/entity/genderfluid_pride_heart.png"), 1.0f, 1.0f, 1.0f));
 
 		/*
                 WILL O' WISP PETS
          */
-		WILL_O_WISP_PET = Registry.register(Registries.PARTICLE_TYPE, Identifier.of(EffectiveCosmetics.MODID, "will_o_wisp_pet"), FabricParticleTypes.simple(true));
-		ParticleFactoryRegistry.getInstance().register(EffectiveCosmetics.WILL_O_WISP_PET, fabricSpriteProvider -> new PlayerWispParticle.DefaultFactory(fabricSpriteProvider, Identifier.of(EffectiveCosmetics.MODID, "textures/entity/will_o_wisp.png"), 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f));
-		DISSOLUTION_WISP_PET = Registry.register(Registries.PARTICLE_TYPE, Identifier.of(EffectiveCosmetics.MODID, "dissolution_wisp_pet"), FabricParticleTypes.simple(true));
-		ParticleFactoryRegistry.getInstance().register(EffectiveCosmetics.DISSOLUTION_WISP_PET, PetParticle.DefaultFactory::new);
+		WILL_O_WISP_PET = Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "will_o_wisp_pet"), FabricParticleTypes.simple(true));
+		ParticleProviderRegistry.getInstance().register(EffectiveCosmetics.WILL_O_WISP_PET, fabricSpriteProvider -> new PlayerWispParticle.DefaultFactory(fabricSpriteProvider, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "textures/entity/will_o_wisp.png"), 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f));
+		DISSOLUTION_WISP_PET = Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "dissolution_wisp_pet"), FabricParticleTypes.simple(true));
+		ParticleProviderRegistry.getInstance().register(EffectiveCosmetics.DISSOLUTION_WISP_PET, PetParticle.DefaultFactory::new);
 
         /*
                 SPOOKY PETS
          */
-		JACKO_PET = Registry.register(Registries.PARTICLE_TYPE, Identifier.of(EffectiveCosmetics.MODID, "jacko_pet"), FabricParticleTypes.simple(true));
-		ParticleFactoryRegistry.getInstance().register(EffectiveCosmetics.JACKO_PET, JackoParticle.DefaultFactory::new);
-		PUMPKIN_SPIRIT_PET = Registry.register(Registries.PARTICLE_TYPE, Identifier.of(EffectiveCosmetics.MODID, "pumpkin_spirit_pet"), FabricParticleTypes.simple(true));
-		ParticleFactoryRegistry.getInstance().register(EffectiveCosmetics.PUMPKIN_SPIRIT_PET, fabricSpriteProvider -> new PlayerWispParticle.DefaultFactory(fabricSpriteProvider, Identifier.of(EffectiveCosmetics.MODID, "textures/entity/pumpkin_spirit.png"), 1.0f, 0.95f, 0.0f, 0.0f, -0.03f, 0.0f));
-		POLTERGEIST_PET = Registry.register(Registries.PARTICLE_TYPE, Identifier.of(EffectiveCosmetics.MODID, "poltergeist_pet"), FabricParticleTypes.simple(true));
-		ParticleFactoryRegistry.getInstance().register(EffectiveCosmetics.POLTERGEIST_PET, fabricSpriteProvider -> new PlayerWispParticle.DefaultFactory(fabricSpriteProvider, Identifier.of(EffectiveCosmetics.MODID, "textures/entity/poltergeist.png"), 1.0f, 1.0f, 1.0f, 0f, 0f, 0f));
-		LANTERN_PET = Registry.register(Registries.PARTICLE_TYPE, Identifier.of(EffectiveCosmetics.MODID, "lantern_pet"), FabricParticleTypes.simple(true));
-		ParticleFactoryRegistry.getInstance().register(EffectiveCosmetics.LANTERN_PET, fabricSpriteProvider -> new PlayerLanternParticle.DefaultFactory(fabricSpriteProvider, Identifier.of(EffectiveCosmetics.MODID, "textures/entity/lantern.png"), 1.0f, 1.0f, 1.0f));
-		SOUL_LANTERN_PET = Registry.register(Registries.PARTICLE_TYPE, Identifier.of(EffectiveCosmetics.MODID, "soul_lantern_pet"), FabricParticleTypes.simple(true));
-		ParticleFactoryRegistry.getInstance().register(EffectiveCosmetics.SOUL_LANTERN_PET, fabricSpriteProvider -> new PlayerLanternParticle.DefaultFactory(fabricSpriteProvider, Identifier.of(EffectiveCosmetics.MODID, "textures/entity/soul_lantern.png"), 1.0f, 1.0f, 1.0f));
-		CRYING_LANTERN_PET = Registry.register(Registries.PARTICLE_TYPE, Identifier.of(EffectiveCosmetics.MODID, "crying_lantern_pet"), FabricParticleTypes.simple(true));
-		ParticleFactoryRegistry.getInstance().register(EffectiveCosmetics.CRYING_LANTERN_PET, fabricSpriteProvider -> new PlayerLanternParticle.DefaultFactory(fabricSpriteProvider, Identifier.of(EffectiveCosmetics.MODID, "textures/entity/crying_lantern.png"), 1.0f, 1.0f, 1.0f));
-		SOOTHING_LANTERN_PET = Registry.register(Registries.PARTICLE_TYPE, Identifier.of(EffectiveCosmetics.MODID, "soothing_lantern_pet"), FabricParticleTypes.simple(true));
-		ParticleFactoryRegistry.getInstance().register(EffectiveCosmetics.SOOTHING_LANTERN_PET, fabricSpriteProvider -> new PlayerLanternParticle.DefaultFactory(fabricSpriteProvider, Identifier.of(EffectiveCosmetics.MODID, "textures/entity/soothing_lantern.png"), 1.0f, 1.0f, 1.0f));
+		JACKO_PET = Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "jacko_pet"), FabricParticleTypes.simple(true));
+		ParticleProviderRegistry.getInstance().register(EffectiveCosmetics.JACKO_PET, JackoParticle.DefaultFactory::new);
+		PUMPKIN_SPIRIT_PET = Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "pumpkin_spirit_pet"), FabricParticleTypes.simple(true));
+		ParticleProviderRegistry.getInstance().register(EffectiveCosmetics.PUMPKIN_SPIRIT_PET, fabricSpriteProvider -> new PlayerWispParticle.DefaultFactory(fabricSpriteProvider, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "textures/entity/pumpkin_spirit.png"), 1.0f, 0.95f, 0.0f, 0.0f, -0.03f, 0.0f));
+		POLTERGEIST_PET = Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "poltergeist_pet"), FabricParticleTypes.simple(true));
+		ParticleProviderRegistry.getInstance().register(EffectiveCosmetics.POLTERGEIST_PET, fabricSpriteProvider -> new PlayerWispParticle.DefaultFactory(fabricSpriteProvider, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "textures/entity/poltergeist.png"), 1.0f, 1.0f, 1.0f, 0f, 0f, 0f));
+		LANTERN_PET = Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "lantern_pet"), FabricParticleTypes.simple(true));
+		ParticleProviderRegistry.getInstance().register(EffectiveCosmetics.LANTERN_PET, fabricSpriteProvider -> new PlayerLanternParticle.DefaultFactory(fabricSpriteProvider, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "textures/entity/lantern.png"), 1.0f, 1.0f, 1.0f));
+		SOUL_LANTERN_PET = Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "soul_lantern_pet"), FabricParticleTypes.simple(true));
+		ParticleProviderRegistry.getInstance().register(EffectiveCosmetics.SOUL_LANTERN_PET, fabricSpriteProvider -> new PlayerLanternParticle.DefaultFactory(fabricSpriteProvider, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "textures/entity/soul_lantern.png"), 1.0f, 1.0f, 1.0f));
+		CRYING_LANTERN_PET = Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "crying_lantern_pet"), FabricParticleTypes.simple(true));
+		ParticleProviderRegistry.getInstance().register(EffectiveCosmetics.CRYING_LANTERN_PET, fabricSpriteProvider -> new PlayerLanternParticle.DefaultFactory(fabricSpriteProvider, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "textures/entity/crying_lantern.png"), 1.0f, 1.0f, 1.0f));
+		SOOTHING_LANTERN_PET = Registry.register(BuiltInRegistries.PARTICLE_TYPE, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "soothing_lantern_pet"), FabricParticleTypes.simple(true));
+		ParticleProviderRegistry.getInstance().register(EffectiveCosmetics.SOOTHING_LANTERN_PET, fabricSpriteProvider -> new PlayerLanternParticle.DefaultFactory(fabricSpriteProvider, Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "textures/entity/soothing_lantern.png"), 1.0f, 1.0f, 1.0f));
 
         /*
                 CROWNS FEATURE RENDERER REGISTRATION
          */
-		LivingEntityFeatureRendererRegistrationCallback.EVENT.register((entityType, entityRenderer, registrationHelper, context) -> {
-			if (entityType == EntityType.PLAYER) {
-				@SuppressWarnings("unchecked") var playerRenderer = (FeatureRendererContext<AbstractClientPlayerEntity, PlayerEntityModel<AbstractClientPlayerEntity>>) entityRenderer;
+		LivingEntityRenderLayerRegistrationCallback.EVENT.register((entityType, entityRenderer, registrationHelper, context) -> {
+			if (entityType == EntityTypes.PLAYER) {
+				@SuppressWarnings("unchecked") var playerRenderer = (RenderLayerParent<AvatarRenderState, PlayerModel>) entityRenderer;
 				registrationHelper.register(new OverheadFeatureRenderer(playerRenderer, context));
 			}
 		});

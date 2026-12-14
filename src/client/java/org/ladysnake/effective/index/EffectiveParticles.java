@@ -1,12 +1,12 @@
 package org.ladysnake.effective.index;
 
-import net.fabricmc.fabric.api.client.particle.v1.ParticleFactoryRegistry;
+import net.fabricmc.fabric.api.client.particle.v1.ParticleProviderRegistry;
 import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
-import net.minecraft.particle.ParticleType;
-import net.minecraft.particle.SimpleParticleType;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.Registry;
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import org.ladysnake.effective.Effective;
 import org.ladysnake.effective.particle.*;
 import org.ladysnake.effective.particle.types.SplashParticleType;
@@ -33,7 +33,7 @@ public interface EffectiveParticles {
 	SimpleParticleType FIREFLY = create("firefly", FabricParticleTypes.simple(true));
 
 	static void initialize() {
-		PARTICLES.keySet().forEach(particle -> Registry.register(Registries.PARTICLE_TYPE, PARTICLES.get(particle), particle));
+		PARTICLES.keySet().forEach(particle -> Registry.register(BuiltInRegistries.PARTICLE_TYPE, PARTICLES.get(particle), particle));
 
 		registerFactories();
 	}
@@ -44,18 +44,18 @@ public interface EffectiveParticles {
 	}
 
 	private static void registerFactories() {
-		ParticleFactoryRegistry.getInstance().register(SPLASH, SplashParticle.Factory::new);
-		ParticleFactoryRegistry.getInstance().register(GLOW_SPLASH, GlowSplashParticle.Factory::new);
-		ParticleFactoryRegistry.getInstance().register(DROPLET, DropletParticle.Factory::new);
-		ParticleFactoryRegistry.getInstance().register(GLOW_DROPLET, GlowDropletParticle.Factory::new);
-		ParticleFactoryRegistry.getInstance().register(RIPPLE, RippleParticle.Factory::new);
-		ParticleFactoryRegistry.getInstance().register(GLOW_RIPPLE, GlowRippleParticle.Factory::new);
-		ParticleFactoryRegistry.getInstance().register(BUBBLE, BubbleParticle.Factory::new);
-		ParticleFactoryRegistry.getInstance().register(END_BUBBLE, EndBubbleParticle.Factory::new);
-		ParticleFactoryRegistry.getInstance().register(CASCADE, CascadeParticle.Factory::new);
-		ParticleFactoryRegistry.getInstance().register(GLOW_CASCADE, GlowCascadeParticle.Factory::new);
-		ParticleFactoryRegistry.getInstance().register(MIST, MistParticle.Factory::new);
-		ParticleFactoryRegistry.getInstance().register(CHORUS_PETAL, ChorusPetalParticle.Factory::new);
-		ParticleFactoryRegistry.getInstance().register(FIREFLY, FireflyParticle.Factory::new);
+		ParticleProviderRegistry.getInstance().register(SPLASH, SplashParticle.Factory::new);
+		ParticleProviderRegistry.getInstance().register(GLOW_SPLASH, GlowSplashParticle.Factory::new);
+		ParticleProviderRegistry.getInstance().register(DROPLET, DropletParticle.Factory::new);
+		ParticleProviderRegistry.getInstance().register(GLOW_DROPLET, GlowDropletParticle.Factory::new);
+		ParticleProviderRegistry.getInstance().register(RIPPLE, RippleParticle.Factory::new);
+		ParticleProviderRegistry.getInstance().register(GLOW_RIPPLE, GlowRippleParticle.Factory::new);
+		ParticleProviderRegistry.getInstance().register(BUBBLE, BubbleParticle.Factory::new);
+		ParticleProviderRegistry.getInstance().register(END_BUBBLE, EndBubbleParticle.Factory::new);
+		ParticleProviderRegistry.getInstance().register(CASCADE, CascadeParticle.Factory::new);
+		ParticleProviderRegistry.getInstance().register(GLOW_CASCADE, GlowCascadeParticle.Factory::new);
+		ParticleProviderRegistry.getInstance().register(MIST, MistParticle.Factory::new);
+		ParticleProviderRegistry.getInstance().register(CHORUS_PETAL, ChorusPetalParticle.Factory::new);
+		ParticleProviderRegistry.getInstance().register(FIREFLY, FireflyParticle.Factory::new);
 	}
 }

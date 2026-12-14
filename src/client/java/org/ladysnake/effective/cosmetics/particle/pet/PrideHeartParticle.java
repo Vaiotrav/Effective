@@ -1,20 +1,21 @@
 package org.ladysnake.effective.cosmetics.particle.pet;
 
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
-import net.minecraft.client.particle.ParticleFactory;
-import net.minecraft.client.particle.SpriteProvider;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.particle.SimpleParticleType;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.particle.ParticleProvider;
+import net.minecraft.client.particle.SpriteSet;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.RandomSource;
 import org.jetbrains.annotations.Nullable;
 import org.ladysnake.effective.cosmetics.render.entity.model.pet.PrideHeartModel;
 
 public class PrideHeartParticle extends PlayerLanternParticle {
-	protected PrideHeartParticle(ClientWorld world, double x, double y, double z, Identifier texture, float red, float green, float blue) {
+	protected PrideHeartParticle(ClientLevel world, double x, double y, double z, Identifier texture, float red, float green, float blue) {
 		super(world, x, y, z, texture, red, green, blue);
 
-		this.model = new PrideHeartModel(MinecraftClient.getInstance().getEntityModelLoader().getModelPart(PrideHeartModel.MODEL_LAYER));
+		this.model = new PrideHeartModel(Minecraft.getInstance().getEntityModels().bakeLayer(PrideHeartModel.MODEL_LAYER));
 	}
 
 	@Override
@@ -23,13 +24,13 @@ public class PrideHeartParticle extends PlayerLanternParticle {
 	}
 
 
-	public static class DefaultFactory implements ParticleFactory<SimpleParticleType> {
+	public static class DefaultFactory implements ParticleProvider<SimpleParticleType> {
 		private final Identifier texture;
 		private final float red;
 		private final float green;
 		private final float blue;
 
-		public DefaultFactory(SpriteProvider spriteProvider, Identifier texture, float red, float green, float blue) {
+		public DefaultFactory(SpriteSet spriteProvider, Identifier texture, float red, float green, float blue) {
 			this.texture = texture;
 			this.red = red;
 			this.green = green;
@@ -38,7 +39,7 @@ public class PrideHeartParticle extends PlayerLanternParticle {
 
 		@Nullable
 		@Override
-		public Particle createParticle(SimpleParticleType parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
+		public Particle createParticle(SimpleParticleType parameters, ClientLevel world, double x, double y, double z, double velocityX, double velocityY, double velocityZ, RandomSource random) {
 			return new PrideHeartParticle(world, x, y, z, this.texture, this.red, this.green, this.blue);
 		}
 	}

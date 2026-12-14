@@ -6,39 +6,40 @@
 package org.ladysnake.effective.cosmetics.render.entity.model.pet;
 
 import net.minecraft.client.model.*;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.render.entity.model.EntityModelLayer;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.model.geom.ModelLayerLocation;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.geom.builders.CubeDeformation;
+import net.minecraft.client.model.geom.builders.CubeListBuilder;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.model.geom.builders.MeshDefinition;
+import net.minecraft.client.model.geom.builders.PartDefinition;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Unit;
 import org.ladysnake.effective.cosmetics.EffectiveCosmetics;
 import org.ladysnake.effective.cosmetics.render.GlowyRenderLayer;
 
-public class WillOWispModel extends Model {
-	public static final EntityModelLayer MODEL_LAYER = new EntityModelLayer(Identifier.of(EffectiveCosmetics.MODID, "will_o_wisp"), "main");
+// 26.4 port: models are no longer entity models; the root (holding only the part upstream rendered) is rendered as a whole
+public class WillOWispModel extends Model<Unit> {
+	public static final ModelLayerLocation MODEL_LAYER = new ModelLayerLocation(Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "will_o_wisp"), "main");
 
 	private final ModelPart head;
 
 	public WillOWispModel(ModelPart root) {
-		super(GlowyRenderLayer::get);
+		super(root, GlowyRenderLayer::get);
 		this.head = root.getChild("skull");
 	}
 
-	public static TexturedModelData getTexturedModelData() {
-		ModelData modelData = new ModelData();
-		ModelPartData modelPartData = modelData.getRoot();
-		modelPartData.addChild("skull", ModelPartBuilder.create()
-				.uv(0, 0)
-				.cuboid(-3.0F, -3.0F, -3.0F, 6.0F, 6.0F, 6.0F)
-				.uv(0, 16)
-				.cuboid(-3.0F, -3.0F, -3.0F, 6.0F, 7.0F, 6.0F, new Dilation(0.25F)),
-			ModelTransform.pivot(0.0F, 16.0F, 0.0F)
+	public static LayerDefinition getTexturedModelData() {
+		MeshDefinition modelData = new MeshDefinition();
+		PartDefinition modelPartData = modelData.getRoot();
+		modelPartData.addOrReplaceChild("skull", CubeListBuilder.create()
+				.texOffs(0, 0)
+				.addBox(-3.0F, -3.0F, -3.0F, 6.0F, 6.0F, 6.0F)
+				.texOffs(0, 16)
+				.addBox(-3.0F, -3.0F, -3.0F, 6.0F, 7.0F, 6.0F, new CubeDeformation(0.25F)),
+			PartPose.offset(0.0F, 16.0F, 0.0F)
 		);
-		return TexturedModelData.of(modelData, 32, 32);
+		return LayerDefinition.create(modelData, 32, 32);
 	}
-
-	@Override
-	public void render(MatrixStack matrices, VertexConsumer vertices, int light, int overlay, int color) {
-		head.render(matrices, vertices, light, overlay);
-	}
-
 }

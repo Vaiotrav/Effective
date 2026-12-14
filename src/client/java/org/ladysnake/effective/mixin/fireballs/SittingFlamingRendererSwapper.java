@@ -2,17 +2,17 @@ package org.ladysnake.effective.mixin.fireballs;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import net.minecraft.entity.boss.dragon.phase.SittingFlamingPhase;
-import net.minecraft.particle.ParticleEffect;
-import net.minecraft.world.World;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.world.entity.boss.enderdragon.phases.DragonSittingFlamingPhase;
+import net.minecraft.world.level.Level;
 import org.ladysnake.effective.EffectiveConfig;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-@Mixin(SittingFlamingPhase.class)
+@Mixin(DragonSittingFlamingPhase.class)
 public class SittingFlamingRendererSwapper {
-	@WrapOperation(method = "clientTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;addParticle(Lnet/minecraft/particle/ParticleEffect;DDDDDD)V"))
-	private void effective$swapDragonBreathParticles(World world, ParticleEffect parameters, double x, double y, double z, double velocityX, double velocityY, double velocityZ, Operation<Void> voidOperation) {
+	@WrapOperation(method = "doClientTick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;addParticle(Lnet/minecraft/core/particles/ParticleOptions;DDDDDD)V"))
+	private void effective$swapDragonBreathParticles(Level world, ParticleOptions parameters, double x, double y, double z, double velocityX, double velocityY, double velocityZ, Operation<Void> voidOperation) {
 		if (EffectiveConfig.improvedDragonFireballsAndBreath) {
 //			WorldParticleBuilder.create(Effective.DRAGON_BREATH)
 //				.enableForcedSpawn()

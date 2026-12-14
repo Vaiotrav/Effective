@@ -1,22 +1,22 @@
 package org.ladysnake.effective.cosmetics.data;
 
-import net.minecraft.client.render.entity.EntityRendererFactory;
-import net.minecraft.util.Identifier;
 import org.ladysnake.effective.cosmetics.EffectiveCosmetics;
 import org.ladysnake.effective.cosmetics.render.entity.model.hat.OverheadModel;
 
 import java.util.function.Function;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.resources.Identifier;
 
 public class OverheadData {
-	private final Function<EntityRendererFactory.Context, OverheadModel> model;
+	private final Function<EntityRendererProvider.Context, OverheadModel> model;
 	private final Identifier texture;
 
-	public OverheadData(Function<EntityRendererFactory.Context, OverheadModel> model, String textureName) {
+	public OverheadData(Function<EntityRendererProvider.Context, OverheadModel> model, String textureName) {
 		this.model = model;
-		this.texture = Identifier.of(EffectiveCosmetics.MODID, "textures/entity/" + textureName + ".png");
+		this.texture = Identifier.fromNamespaceAndPath(EffectiveCosmetics.MODID, "textures/entity/" + textureName + ".png");
 	}
 
-	public OverheadModel createModel(EntityRendererFactory.Context ctx) {
+	public OverheadModel createModel(EntityRendererProvider.Context ctx) {
 		return model.apply(ctx);
 	}
 

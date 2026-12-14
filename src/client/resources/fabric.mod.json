@@ -20,22 +20,18 @@
     "client": [
       "org.ladysnake.effective.Effective",
       "org.ladysnake.effective.cosmetics.EffectiveCosmetics"
-    ],
-    "modmenu": [
-      "org.ladysnake.effective.compat.EffectiveModMenuCompat"
     ]
 	},
 	"mixins": [
       "effective.mixins.json",
       "effective_cosmetics.mixins.json"
   ],
-  "accessWidener": "effective.accesswidener",
+  "accessWidener": "effective.classtweaker",
 	"depends": {
-		"fabricloader": ">=0.15.11",
-		"minecraft": "~1.21.1",
-		"java": ">=21",
-		"fabric-api": "*",
-		"midnightlib": "*"
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.4",
+		"java": ">=25",
+		"fabric-api": "*"
 	},
 	"suggests": {
 		"another-mod": "*"

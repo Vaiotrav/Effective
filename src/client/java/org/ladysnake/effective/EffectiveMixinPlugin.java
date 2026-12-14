@@ -20,7 +20,8 @@ public class EffectiveMixinPlugin implements IMixinConfigPlugin {
 
 	@Override
 	public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-		if (mixinClassName.startsWith("ladysnake.effective.mixin.water.integration.sodium")) {
+		// 26.4 port: upstream checked "ladysnake.effective..." (missing "org."), so the Sodium mixin was never filtered out
+		if (mixinClassName.startsWith("org.ladysnake.effective.mixin.water.integration.sodium")) {
 			return FabricLoader.getInstance().isModLoaded("sodium");
 		}
 		return true;

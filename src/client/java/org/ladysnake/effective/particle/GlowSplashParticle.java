@@ -2,15 +2,16 @@ package org.ladysnake.effective.particle;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
-import net.minecraft.client.particle.ParticleFactory;
-import net.minecraft.client.particle.SpriteProvider;
-import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.particle.ParticleEffect;
-import net.minecraft.particle.SimpleParticleType;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.LightType;
+import net.minecraft.client.particle.ParticleProvider;
+import net.minecraft.client.particle.SpriteSet;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.LightLayer;
 import org.jetbrains.annotations.Nullable;
 import org.ladysnake.effective.index.EffectiveParticles;
 import org.ladysnake.effective.particle.types.SplashParticleType;
@@ -18,34 +19,35 @@ import org.ladysnake.effective.particle.types.SplashParticleType;
 import java.awt.*;
 
 public class GlowSplashParticle extends SplashParticle {
-	protected GlowSplashParticle(ClientWorld world, double x, double y, double z) {
+	protected GlowSplashParticle(ClientLevel world, double x, double y, double z) {
 		super(world, x, y, z);
 	}
 
 	@Override
 	public int getRimBrightness(float tickDelta) {
-		return LightmapTextureManager.MAX_LIGHT_COORDINATE;
+		return LightCoordsUtil.FULL_BRIGHT;
 	}
 
 	@Override
 	public int getRimColor(BlockPos pos) {
-		float redAndGreen = Math.min(1, world.getLightLevel(LightType.BLOCK, pos) / 15f);
-		return new Color(redAndGreen, redAndGreen, blue, 1.0f).getRGB();
+		float redAndGreen = Math.min(1, level.getBrightness(LightLayer.BLOCK, pos) / 15f);
+		// 26.4 port: particles no longer have a blue colour field; it was always 1 here
+		return new Color(redAndGreen, redAndGreen, 1.0f, 1.0f).getRGB();
 	}
 
 	@Override
-	public ParticleEffect getDropletParticle() {
+	public ParticleOptions getDropletParticle() {
 		return EffectiveParticles.GLOW_DROPLET;
 	}
 
 	@Environment(EnvType.CLIENT)
-	public static class Factory implements ParticleFactory<SimpleParticleType> {
-		public Factory(SpriteProvider ignored) {
+	public static class Factory implements ParticleProvider<SimpleParticleType> {
+		public Factory(SpriteSet ignored) {
 		}
 
 		@Nullable
 		@Override
-		public Particle createParticle(SimpleParticleType parameters, ClientWorld world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {
+		public Particle createParticle(SimpleParticleType parameters, ClientLevel world, double x, double y, double z, double velocityX, double velocityY, double velocityZ, RandomSource random) {
 			GlowSplashParticle instance = new GlowSplashParticle(world, x, y, z);
 			if (parameters instanceof SplashParticleType splashParameters && splashParameters.initialData != null) {
 				final float width = (float) splashParameters.initialData.width() * 2;

@@ -1,8 +1,9 @@
 package org.ladysnake.effective;
 
-import eu.midnightdust.lib.config.MidnightConfig;
+import org.ladysnake.effective.config.MiniConfig;
 
-public class EffectiveConfig extends MidnightConfig {
+// 26.4 port: MidnightLib is not available, so this extends a small in-tree replacement (same annotations, same config/effective.json format)
+public class EffectiveConfig extends MiniConfig {
 	/* VISUALS CATEGORY */
 	public static final String visuals = "visuals";
 

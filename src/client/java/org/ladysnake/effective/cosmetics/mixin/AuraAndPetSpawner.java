@@ -1,11 +1,11 @@
 package org.ladysnake.effective.cosmetics.mixin;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.particle.SimpleParticleType;
-import net.minecraft.world.World;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import org.ladysnake.effective.EffectiveConfig;
 import org.ladysnake.effective.cosmetics.EffectiveCosmetics;
 import org.ladysnake.effective.cosmetics.data.AuraData;
@@ -15,15 +15,15 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(PlayerEntity.class)
+@Mixin(Player.class)
 public abstract class AuraAndPetSpawner extends LivingEntity {
-	protected AuraAndPetSpawner(EntityType<? extends LivingEntity> entityType, World world) {
+	protected AuraAndPetSpawner(EntityType<? extends LivingEntity> entityType, Level world) {
 		super(entityType, world);
 	}
 
 	@Inject(method = "tick", at = @At("RETURN"))
 	public void tick(CallbackInfo callbackInfo) {
-		PlayerCosmeticData cosmeticData = EffectiveCosmetics.getCosmeticData((PlayerEntity) (Object) this);
+		PlayerCosmeticData cosmeticData = EffectiveCosmetics.getCosmeticData((Player) (Object) this);
 
 		// if player has cosmetics
 		if (cosmeticData != null) {
@@ -32,11 +32,11 @@ public abstract class AuraAndPetSpawner extends LivingEntity {
 			if (EffectiveConfig.shouldDisplayCosmetics() && playerAura != null && EffectiveCosmetics.AURAS_DATA.containsKey(playerAura)) {
 				// do not render in first person or if the player is invisible
 				// noinspection ConstantConditions
-				if (((EffectiveConfig.cosmetics == EffectiveConfig.CosmeticsOptions.FIRST_PERSON || MinecraftClient.getInstance().gameRenderer.getCamera().isThirdPerson()) || MinecraftClient.getInstance().player != (Object) this) && !this.isInvisible()) {
+				if (((EffectiveConfig.cosmetics == EffectiveConfig.CosmeticsOptions.FIRST_PERSON || Minecraft.getInstance().gameRenderer.mainCamera().isDetached()) || Minecraft.getInstance().player != (Object) this) && !this.isInvisible()) {
 					if (EffectiveCosmetics.AURAS_DATA.containsKey(playerAura)) {
 						AuraData aura = EffectiveCosmetics.AURAS_DATA.get(playerAura);
-						if (EffectiveCosmetics.AURAS_DATA.get(playerAura).shouldAddParticle(this.random, this.age)) {
-							getWorld().addParticle(aura.particle(), this.getX(), this.getY(), this.getZ(), 0, 0, 0);
+						if (EffectiveCosmetics.AURAS_DATA.get(playerAura).shouldAddParticle(this.random, this.tickCount)) {
+							level().addParticle(aura.particle(), this.getX(), this.getY(), this.getZ(), 0, 0, 0);
 						}
 					}
 				}
@@ -47,11 +47,11 @@ public abstract class AuraAndPetSpawner extends LivingEntity {
 			if (EffectiveConfig.shouldDisplayCosmetics() && playerPet != null && EffectiveCosmetics.PETS_DATA.containsKey(playerPet)) {
 				// do not render in first person or if the player is invisible
 				//noinspection ConstantConditions
-				if (((EffectiveConfig.cosmetics == EffectiveConfig.CosmeticsOptions.FIRST_PERSON || MinecraftClient.getInstance().gameRenderer.getCamera().isThirdPerson()) || MinecraftClient.getInstance().player != (Object) this) && !this.isInvisible()) {
+				if (((EffectiveConfig.cosmetics == EffectiveConfig.CosmeticsOptions.FIRST_PERSON || Minecraft.getInstance().gameRenderer.mainCamera().isDetached()) || Minecraft.getInstance().player != (Object) this) && !this.isInvisible()) {
 					if (EffectiveCosmetics.PETS_DATA.containsKey(playerPet)) {
 						SimpleParticleType overhead = EffectiveCosmetics.PETS_DATA.get(playerPet);
-						if (this.age % 20 == 0) {
-							getWorld().addParticle(overhead, this.getX() + Math.cos(this.bodyYaw / 50) * 0.5, this.getY() + this.getHeight() + 0.5f + Math.sin(this.age / 12f) / 12f, this.getZ() - Math.cos(this.bodyYaw / 50) * 0.5, 0, 0, 0);
+						if (this.tickCount % 20 == 0) {
+							level().addParticle(overhead, this.getX() + Math.cos(this.yBodyRot / 50) * 0.5, this.getY() + this.getBbHeight() + 0.5f + Math.sin(this.tickCount / 12f) / 12f, this.getZ() - Math.cos(this.yBodyRot / 50) * 0.5, 0, 0, 0);
 						}
 					}
 				}

@@ -1,76 +1,56 @@
 package org.ladysnake.effective.cosmetics.particle.pet;
 
+import net.minecraft.client.Camera;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
-import net.minecraft.client.particle.ParticleFactory;
-import net.minecraft.client.particle.SpriteProvider;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.LightmapTextureManager;
-import net.minecraft.client.render.VertexConsumer;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.particle.SimpleParticleType;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.particle.ParticleProvider;
+import net.minecraft.client.particle.SpriteSet;
+import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.util.ARGB;
+import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
-import org.joml.Vector3f;
 import org.ladysnake.effective.utils.EffectiveUtils;
 
 public class JackoParticle extends PetParticle {
 	private float glow;
 
-	public JackoParticle(ClientWorld world, double x, double y, double z, SpriteProvider spriteProvider) {
+	public JackoParticle(ClientLevel world, double x, double y, double z, SpriteSet spriteProvider) {
 		super(world, x, y, z, spriteProvider);
 
 		this.glow = 0;
 	}
 
+	// 26.4 port: upstream drew two camera-facing quads by hand, the pumpkin (top half of the texture, world light)
+	// and its glow (bottom half, full bright); these are the same two quads in the 26.4 particle render state
 	@Override
-	public void buildGeometry(VertexConsumer vertexConsumer, Camera camera, float tickDelta) {
-		Vec3d vec3d = camera.getPos();
-		float f = (float) (MathHelper.lerp(tickDelta, this.prevPosX, this.x) - vec3d.getX());
-		float g = (float) (MathHelper.lerp(tickDelta, this.prevPosY, this.y) - vec3d.getY());
-		float h = (float) (MathHelper.lerp(tickDelta, this.prevPosZ, this.z) - vec3d.getZ());
-		Quaternionf quaternion2;
-		if (this.angle == 0.0F) {
-			quaternion2 = camera.getRotation();
-		} else {
-			quaternion2 = new Quaternionf(camera.getRotation());
-			float i = MathHelper.lerp(tickDelta, this.prevAngle, this.angle);
-			quaternion2.rotateZ(i);
-		}
+	public void extract(QuadParticleRenderState state, Camera camera, float tickDelta) {
+		Quaternionf rotation = new Quaternionf();
+		this.getFacingCameraMode().setRotation(rotation, camera, tickDelta);
+		Vec3 vec3d = camera.position();
+		float f = (float) (Mth.lerp(tickDelta, this.xo, this.x) - vec3d.x());
+		float g = (float) (Mth.lerp(tickDelta, this.yo, this.y) - vec3d.y());
+		float h = (float) (Mth.lerp(tickDelta, this.zo, this.z) - vec3d.z());
+		float j = this.getQuadSize(tickDelta);
 
-		Vector3f Vec3f = new Vector3f(-1.0F, -1.0F, 0.0F);
-		Vec3f.rotate(quaternion2);
-		Vector3f[] Vec3fs = new Vector3f[]{new Vector3f(-1.0F, -1.0F, 0.0F), new Vector3f(-1.0F, 1.0F, 0.0F), new Vector3f(1.0F, 1.0F, 0.0F), new Vector3f(1.0F, -1.0F, 0.0F)};
-		float j = this.getSize(tickDelta);
-
-		for (int k = 0; k < 4; ++k) {
-			Vector3f Vec3f2 = Vec3fs[k];
-			Vec3f2.rotate(quaternion2);
-			Vec3f2.mul(j);
-			Vec3f2.add(f, g, h);
-		}
-
-		float minU = this.getMinU();
-		float maxU = this.getMaxU();
-		float minV = this.getMinV();
-		float maxV = this.getMaxV();
-		int p = this.getBrightness(tickDelta);
-		int l = LightmapTextureManager.MAX_LIGHT_COORDINATE;
+		float minU = this.getU0();
+		float maxU = this.getU1();
+		float minV = this.getV0();
+		float maxV = this.getV1();
+		float midV = minV + (maxV - minV) / 2.0F;
+		int p = this.getWorldLightCoords(tickDelta);
+		int l = LightCoordsUtil.FULL_BRIGHT;
 		float a = Math.min(1f, Math.max(0f, this.alpha));
 		float gl = Math.min(1f, Math.max(0f, this.glow));
 
 		// pumpkin
-		vertexConsumer.vertex(Vec3fs[0].x(), Vec3fs[0].y(), Vec3fs[0].z()).texture(maxU, minV + (maxV - minV) / 2.0F).color(1f, 1f, 1f, a).light(p);
-		vertexConsumer.vertex(Vec3fs[1].x(), Vec3fs[1].y(), Vec3fs[1].z()).texture(maxU, minV).color(1f, 1f, 1f, a).light(p);
-		vertexConsumer.vertex(Vec3fs[2].x(), Vec3fs[2].y(), Vec3fs[2].z()).texture(minU, minV).color(1f, 1f, 1f, a).light(p);
-		vertexConsumer.vertex(Vec3fs[3].x(), Vec3fs[3].y(), Vec3fs[3].z()).texture(minU, minV + (maxV - minV) / 2.0F).color(1f, 1f, 1f, a).light(p);
-
+		state.add(this.getLayer(), f, g, h, rotation.x, rotation.y, rotation.z, rotation.w, j, minU, maxU, minV, midV, ARGB.colorFromFloat(a, 1f, 1f, 1f), p);
 		// pumpkin glow
-		vertexConsumer.vertex(Vec3fs[0].x(), Vec3fs[0].y(), Vec3fs[0].z()).texture(maxU, maxV).color(1f, 1f, 1f, gl).light(l);
-		vertexConsumer.vertex(Vec3fs[1].x(), Vec3fs[1].y(), Vec3fs[1].z()).texture(maxU, minV + (maxV - minV) / 2.0F).color(1f, 1f, 1f, gl).light(l);
-		vertexConsumer.vertex(Vec3fs[2].x(), Vec3fs[2].y(), Vec3fs[2].z()).texture(minU, minV + (maxV - minV) / 2.0F).color(1f, 1f, 1f, gl).light(l);
-		vertexConsumer.vertex(Vec3fs[3].x(), Vec3fs[3].y(), Vec3fs[3].z()).texture(minU, maxV).color(1f, 1f, 1f, gl).light(l);
+		state.add(this.getLayer(), f, g, h, rotation.x, rotation.y, rotation.z, rotation.w, j, minU, maxU, midV, maxV, ARGB.colorFromFloat(gl, 1f, 1f, 1f), l);
 	}
 
 	@Override
@@ -79,7 +59,7 @@ public class JackoParticle extends PetParticle {
 
 		if (owner != null) {
 			// if night or dark enough
-			if (EffectiveUtils.isNightTime(world) || (this.world.getLightLevel(BlockPos.ofFloored(this.x, this.y, this.z)) < 10)) {
+			if (EffectiveUtils.isNightTime(level) || (this.level.getMaxLocalRawBrightness(BlockPos.containing(this.x, this.y, this.z)) < 10)) {
 				glow = 1;
 			} else {
 				glow = 0;
@@ -88,14 +68,14 @@ public class JackoParticle extends PetParticle {
 	}
 
 
-	public static class DefaultFactory implements ParticleFactory<SimpleParticleType> {
-		private final SpriteProvider spriteProvider;
+	public static class DefaultFactory implements ParticleProvider<SimpleParticleType> {
+		private final SpriteSet spriteProvider;
 
-		public DefaultFactory(SpriteProvider spriteProvider) {
+		public DefaultFactory(SpriteSet spriteProvider) {
 			this.spriteProvider = spriteProvider;
 		}
 
-		public Particle createParticle(SimpleParticleType SimpleParticleType, ClientWorld clientWorld, double d, double e, double f, double g, double h, double i) {
+		public Particle createParticle(SimpleParticleType SimpleParticleType, ClientLevel clientWorld, double d, double e, double f, double g, double h, double i, RandomSource random) {
 			return new JackoParticle(clientWorld, d, e, f, this.spriteProvider);
 		}
 	}
